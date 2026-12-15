@@ -13,14 +13,14 @@ export async function refreshLinkedAgent(agent: Agent) {
   if (snapshot && !snapshot.agent.archivedAt && snapshot.agent.status === "closed") {
     const timeline = await agent.timeline.refetch({ direction: "tail", limit: 1 });
     if (timeline.error) {
-      throw new UserFacingError("关联的 Paseo 聊天无法恢复，请先在 Paseo 中检查其提供方与工作区。");
+      throw new UserFacingError("関連付けられた Paseo チャットを復旧できません。先に Paseo でプロバイダーとワークスペースを確認してください。");
     }
     snapshot = await agent.refresh();
   }
   return snapshot;
 }
 
-export function abortable<T>(task: Promise<T>, signal: AbortSignal, label = "接收器已停止"): Promise<T> {
+export function abortable<T>(task: Promise<T>, signal: AbortSignal, label = "レシーバー停止"): Promise<T> {
   signal.throwIfAborted();
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   const onAbort = () => reject(new Error(label));
@@ -84,9 +84,9 @@ export function questionText(question: ParsedQuestion): string {
     .join("\n\n");
   const instruction =
     question.fields.length === 1
-      ? "回复本条消息并给出选项序号或你的答案。"
-      : "回复本条消息，每行一个答案，格式：1: 答案，2: 答案。";
-  return `需要澄清：\n\n${body}\n\n${instruction}`;
+      ? "このメッセージに返信して、選択肢の番号または回答を書いてください。"
+      : "このメッセージに返信してください。1行に1つ、「1: 回答, 2: 回答」の形式です。";
+  return `確認が必要です：\n\n${body}\n\n${instruction}`;
 }
 
 export function questionAnswers(
@@ -168,7 +168,7 @@ export async function waitForTask(
     if (question && onAsyncQuestion) await onAsyncQuestion(question);
     await sleep(1000, signal);
   }
-  throw new Error("接收器已重载");
+  throw new Error("レシーバー再読込済み");
 }
 
 /** A permission RPC acknowledgement must land before an idle agent receives
@@ -181,12 +181,12 @@ export async function waitForAnswerTurn(
   while (!signal.aborted) {
     const timeline = await agent.timeline.refetch({ limit: 30 });
     if (timeline.epoch !== after.epoch) {
-      throw new Error("问题回复的时间线已变化，请在 Paseo 中查看该聊天");
+      throw new Error("質問への返答タイムラインが変化しました。Paseo でチャットを確認してください");
     }
     if (timeline.entries.some((entry) => entry.seqEnd > after.seq && entry.item.type === "user_message")) {
       return;
     }
     await sleep(250, signal);
   }
-  throw new Error("接收器已重载");
+  throw new Error("レシーバー再読込済み");
 }

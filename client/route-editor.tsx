@@ -22,7 +22,7 @@ function AgentTargetEditor({
   return (
     <View style={{ gap: 8 }}>
       <SettingsSelect
-        label="Paseo 聊天"
+        label="Paseo チャット"
         value={agentTarget?.agentId ?? ""}
         options={(choices?.agents ?? []).map((agent) => ({ value: agent.id, label: agent.title }))}
         onValueChange={(agentId) =>
@@ -30,15 +30,15 @@ function AgentTargetEditor({
         }
       />
       <SettingsSwitch
-        label="多会话共享此聊天历史"
-        hint="默认一个 IM 会话独占一个聊天；开启后多个 IM 会话写入同一历史。"
+        label="複数会話でこのチャット履歴を共有"
+        hint="デフォルトでは 1 つの IM 会話が 1 つのチャットを占有します。有効にすると複数の IM 会話が同じ履歴に書き込みます。"
         value={agentTarget?.sharedHistory ?? false}
         onValueChange={(sharedHistory) => {
           if (agentTarget?.agentId) onChange({ kind: "agent", agentId: agentTarget.agentId, sharedHistory });
         }}
       />
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
-        未在列表中的聊天可先在 Paseo 中打开后再选择。
+        リストにないチャットは、先に Paseo で開いてから選択してください。
       </Text>
     </View>
   );
@@ -52,7 +52,7 @@ function WorkspaceTargetEditor({
 }: { target: Extract<Target, { kind: "workspace" }> } & Omit<RouteEditorProps, "target"> & { target: Target }) {
   const workspaceTarget = target.kind === "workspace" ? target : null;
   const profile = workspaceTarget?.profile;
-  // 模型 ID 本身可含斜杠（如 "omp/opencode-zen/big-pickle"）：provider 取首段，其余全部是 model
+  // モデル ID 本身可含斜杠（如 "omp/opencode-zen/big-pickle"）：provider 取首段，其余全部是 model
   const providerValue = profile?.provider ?? "";
   const firstSlash = providerValue.indexOf("/");
   const providerId = firstSlash >= 0 ? providerValue.slice(0, firstSlash) : providerValue;
@@ -63,7 +63,7 @@ function WorkspaceTargetEditor({
   return (
     <View style={{ gap: 8 }}>
       <SettingsSelect
-        label="工作区"
+        label="ワークスペース"
         value={workspaceTarget?.workspaceId ?? ""}
         options={(choices?.workspaces ?? []).map((workspace) => ({ value: workspace.id, label: workspace.name }))}
         onValueChange={(workspaceId) =>
@@ -76,7 +76,7 @@ function WorkspaceTargetEditor({
       />
       <OptionPicker
         theme={theme}
-        label="提供方"
+        label="プロバイダー"
         value={providerId ?? ""}
         options={(choices?.providers ?? []).map((entry) => ({ value: entry.id, label: entry.label }))}
         onChange={(nextProviderId) => {
@@ -97,7 +97,7 @@ function WorkspaceTargetEditor({
       {provider ? (
         <OptionPicker
           theme={theme}
-          label="模型"
+          label="モデル"
           value={modelId ?? ""}
           options={provider.models.map((entry) => ({ value: entry.id, label: entry.label }))}
           onChange={(nextModelId) => {
@@ -117,9 +117,9 @@ function WorkspaceTargetEditor({
       ) : null}
       {model && model.modes.length ? (
         <SettingsSelect
-          label="模式"
+          label="モード"
           value={profile?.modeId ?? ""}
-          options={[{ value: "", label: "默认" }, ...model.modes.map((mode) => ({ value: mode.id, label: mode.label }))]}
+          options={[{ value: "", label: "デフォルト" }, ...model.modes.map((mode) => ({ value: mode.id, label: mode.label }))]}
           onValueChange={(modeId) => {
             if (!workspaceTarget) return;
             onChange({
@@ -137,9 +137,9 @@ function WorkspaceTargetEditor({
       ) : null}
       {model && model.thinking.length ? (
         <SettingsSelect
-          label="思考等级"
+          label="思考レベル"
           value={profile?.thinkingOptionId ?? ""}
-          options={[{ value: "", label: "默认" }, ...model.thinking.map((option) => ({ value: option.id, label: option.label }))]}
+          options={[{ value: "", label: "デフォルト" }, ...model.thinking.map((option) => ({ value: option.id, label: option.label }))]}
           onValueChange={(thinkingOptionId) => {
             if (!workspaceTarget) return;
             onChange({
@@ -156,10 +156,10 @@ function WorkspaceTargetEditor({
         />
       ) : null}
       <SettingsInput
-          label="系统提示词"
-          hint="可选；仅用于新创建的会话"
+          label="システムプロンプト"
+          hint="任意。新規作成される会話にのみ適用"
           initialValue={profile?.systemPrompt ?? ""}
-          placeholder="可选"
+          placeholder="任意"
           onChangeText={(systemPrompt) => {
             if (!workspaceTarget) return;
             onChange({
@@ -175,7 +175,7 @@ function WorkspaceTargetEditor({
           }}
         />
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
-        每个 IM 会话在该工作区创建独立聊天与历史。
+        各 IM 会話はこのワークスペース内に独立したチャットと履歴を作成します。
       </Text>
     </View>
   );
@@ -188,12 +188,12 @@ export function RouteEditor({ theme, choices, target, onChange }: RouteEditorPro
   return (
     <View style={{ gap: 8 }}>
       <SettingsSelect
-        label="去向类型"
+        label="宛先タイプ"
         value={kind}
         options={[
-          { value: "none", label: "未设置（不响应）" },
-          { value: "agent", label: "已有 Paseo 聊天" },
-          { value: "workspace", label: "工作区（每会话新建聊天）" },
+          { value: "none", label: "未設定（応答しない）" },
+          { value: "agent", label: "既存の Paseo チャット" },
+          { value: "workspace", label: "ワークスペース（会話ごとに新規チャット）" },
         ]}
         onValueChange={(value) => {
           if (value === "agent") {
@@ -234,49 +234,49 @@ export function PolicyEditor({
   return (
     <SettingsCard>
       <SettingsSelect
-        label="私聊权限"
+        label="DM 権限"
         value={policy.directMessages}
         options={[
-          { value: "operators", label: "仅名单用户" },
-          { value: "everyone", label: "所有人" },
+          { value: "operators", label: "許可リストユーザーのみ" },
+          { value: "everyone", label: "全員" },
         ]}
         onValueChange={(value) => onChange({ ...policy, directMessages: value as Policy["directMessages"] })}
       />
       <SettingsSelect
-        label="群聊触发"
+        label="グループトリガー"
         value={policy.invocation}
         options={[
-          { value: "mentions", label: "被 @ 或回复时" },
-          { value: "all", label: "全部消息" },
+          { value: "mentions", label: "@メンションまたは返信時" },
+          { value: "all", label: "すべてのメッセージ" },
         ]}
         onValueChange={(value) => onChange({ ...policy, invocation: value as Policy["invocation"] })}
       />
       <SettingsSelect
-        label="群聊请求权限"
-        hint="「群管理员」需渠道支持管理员查询（QQ/钉钉/企业微信应用/iMessage 不支持，按名单用户处理）"
+        label="グループのリクエスト権限"
+        hint="「グループ管理者」はチャンネル側の管理者照会対応が必要です（QQ/DingTalk/WeCom アプリ/iMessage は非対応。許可リストユーザーとして扱われます）"
         value={policy.groupUsers}
         options={[
-          { value: "operators", label: "仅名单用户" },
-          { value: "admins", label: "群管理员" },
-          { value: "everyone", label: "所有群成员" },
+          { value: "operators", label: "許可リストユーザーのみ" },
+          { value: "admins", label: "グループ管理者" },
+          { value: "everyone", label: "すべてのグループメンバー" },
         ]}
         onValueChange={(value) => onChange({ ...policy, groupUsers: value as Policy["groupUsers"] })}
       />
       <SettingsSelect
-        label="群接入方式"
+        label="グループ接続方式"
         value={policy.groupAdmission}
         options={[
-          { value: "approval", label: "接入需审批" },
-          { value: "operators", label: "名单用户可接入（仍需审批）" },
-          { value: "everyone", label: "自动接入" },
+          { value: "approval", label: "接続に承認が必要" },
+          { value: "operators", label: "許可リストユーザーは接続可能（承認は必要）" },
+          { value: "everyone", label: "自動接続" },
         ]}
         onValueChange={(value) => onChange({ ...policy, groupAdmission: value as Policy["groupAdmission"] })}
       />
       <SettingsInput
-        label="用户名单"
-        hint="逗号分隔的用户 ID；私聊/群聊选中“名单用户”时生效"
+        label="ユーザーリスト"
+        hint="カンマ区切りのユーザー ID。DM/グループで「許可リストユーザー」を選んだ場合に有効"
         initialValue={policy.operators.join(", ")}
-        placeholder="如 10086, ou_abc123, @user:example.org"
+        placeholder="例: 10086, ou_abc123, @user:example.org"
         onChangeText={(text) =>
           onChange({
             ...policy,
@@ -299,14 +299,14 @@ export function statusText(connection: {
   ready: boolean;
   pendingGroups: unknown[];
 }): { label: string; tone: "ok" | "warn" | "idle" } {
-  if (!connection.config.enabled) return { label: "已暂停", tone: "idle" };
-  if (connection.lastError) return { label: "需要关注", tone: "warn" };
-  if (connection.pendingGroups.length > 0) return { label: "有群待审批", tone: "warn" };
+  if (!connection.config.enabled) return { label: "一時停止", tone: "idle" };
+  if (connection.lastError) return { label: "要注意", tone: "warn" };
+  if (connection.pendingGroups.length > 0) return { label: "承認待ちグループあり", tone: "warn" };
   if (!connection.config.target && Object.keys(connection.config.bindings).length === 0) {
-    return { label: "待选择去向", tone: "warn" };
+    return { label: "宛先の選択待ち", tone: "warn" };
   }
-  if (!connection.running) return { label: "连接中…", tone: "idle" };
-  return { label: "就绪", tone: "ok" };
+  if (!connection.running) return { label: "接続中…", tone: "idle" };
+  return { label: "準備完了", tone: "ok" };
 }
 
 /** 长列表选择器：宿主自适应菜单选项超高时无法滚动，这里用屏内 ScrollView
@@ -344,7 +344,7 @@ export function OptionPicker({
             }}
             numberOfLines={1}
           >
-            {current?.label ?? "未选择"}
+            {current?.label ?? "未選択"}
           </Text>
           <Text style={{ color: theme.colors.foregroundMuted }}>{open ? "▾" : "›"}</Text>
         </View>
@@ -386,7 +386,7 @@ export function OptionPicker({
               </Pressable>
             ))}
             {options.length === 0 ? (
-              <Text style={{ color: theme.colors.foregroundMuted, padding: 10 }}>暂无可选项</Text>
+              <Text style={{ color: theme.colors.foregroundMuted, padding: 10 }}>項目はまだありません</Text>
             ) : null}
           </ScrollView>
         </View>

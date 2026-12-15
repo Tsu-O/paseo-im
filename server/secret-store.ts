@@ -20,7 +20,7 @@ export function splitFields(
   for (const field of specs) {
     const value = fields[field.key]?.trim() ?? "";
     if (!value && field.required) {
-      throw new UserFacingError(`缺少必填字段：${field.label}`);
+      throw new UserFacingError(`必須フィールドが未入力です：${field.label}`);
     }
     if (!value) continue;
     if (secretKeys.includes(field.key)) secrets[field.key] = value;

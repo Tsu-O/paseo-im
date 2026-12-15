@@ -37,7 +37,7 @@ function useConnectionList(client: Pick<PluginClientContext, "rpc">, refreshToke
         const next = await client.rpc(listRpc, {});
         if (alive) setResult(next);
       } catch {
-        // 轮询失败保留上次结果；错误在状态列显示。
+        // 轮询失败保留上次结果；错误在状態列显示。
       }
     };
     void load();
@@ -117,7 +117,7 @@ function SecureField({
       <Pressable
         onPress={() => setRevealed((value) => !value)}
         accessibilityRole="button"
-        accessibilityLabel={revealed ? `隐藏${label}` : `显示${label}`}
+        accessibilityLabel={revealed ? `${label}を隠す` : `${label}を表示`}
         hitSlop={6}
         style={{
           flexDirection: "row",
@@ -129,7 +129,7 @@ function SecureField({
         }}
       >
         <Icon name={revealed ? "eye-off" : "eye"} size={14} color={theme.colors.foregroundMuted} />
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>{revealed ? "隐藏" : "显示明文"}</Text>
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>{revealed ? "非表示" : "平文を表示"}</Text>
       </Pressable>
     </View>
   );
@@ -150,20 +150,20 @@ function ConnectForm({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // 扫码配对渠道（微信/WhatsApp/企微可选）：服务端 pairingStart 不带 connectionId
-  // 时会自动创建连接并在配对成功后激活，避免「凭据只能由配对产生」的鸡生蛋死锁。
+  // QR ペアリング渠道（WeChat/WhatsApp/企微任意）：服务端 pairingStart 不带 connectionId
+  // 时会自动创建接続并在ペアリング成功后激活，避免「凭据只能由ペアリング产生」的鸡生蛋死锁。
   const [pairAttempt, setPairAttempt] = useState<string | null>(null);
   const [pairQr, setPairQr] = useState<string | null>(null);
   const [pairStatus, setPairStatus] = useState<string | null>(null);
   const manual = spec.fields.length > 0;
 
   const statusLabel = (status: string, detail?: string | null) =>
-    detail ? `${status}: ${detail}` : status === "pending" ? "等待扫码…" : status === "scanned" ? "已扫码，请在手机上确认" : status;
+    detail ? `${status}: ${detail}` : status === "pending" ? "スキャン待ち…" : status === "scanned" ? "スキャン済み。手机で確認してください" : status;
 
   const startPairing = async () => {
     setError(null);
     setPairQr(null);
-    setPairStatus("准备中…");
+    setPairStatus("準備中…");
     try {
       const result = await client.rpc(pairingStartRpc, { channel: spec.id });
       setPairAttempt(result.attemptId);
@@ -204,7 +204,7 @@ function ConnectForm({
     setBusy(true);
     setError(null);
     try {
-      const result = await client.rpc(connectRpc, { channel: spec.id, name: name || `${spec.title} 连接`, fields });
+      const result = await client.rpc(connectRpc, { channel: spec.id, name: name || `${spec.title} 接続`, fields });
       onDone(result.id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -214,9 +214,9 @@ function ConnectForm({
   };
 
   return (
-    <SettingsSection title={`接入 ${spec.title}`}>
+    <SettingsSection title={`${spec.title} に接続`}>
       <SettingsCard>
-        {manual ? <SettingsInput label="连接名称" placeholder={`如 我的${spec.title}`} onChangeText={setName} /> : null}
+        {manual ? <SettingsInput label="接続名" placeholder={`例: 私の${spec.title}`} onChangeText={setName} /> : null}
         {spec.fields.map((field) =>
           field.secure ? (
             <SecureField
@@ -238,7 +238,7 @@ function ConnectForm({
           )
         )}
         {manual ? (
-          <SettingsAction label="接入" actionLabel={busy ? "连接中…" : "连接"} disabled={busy} onPress={() => void submit()} />
+          <SettingsAction label="接続" actionLabel={busy ? "接続中…" : "接続"} disabled={busy} onPress={() => void submit()} />
         ) : null}
         {spec.pairing ? (
           pairAttempt ? (
@@ -246,12 +246,12 @@ function ConnectForm({
               {pairQr ? (
                 <Image source={{ uri: pairQr }} style={{ width: 220, height: 220, alignSelf: "center", margin: 12 }} />
               ) : null}
-              <SettingsRow label="配对状态" hint="二维码过期或失败时点「重新扫码」">
+              <SettingsRow label="ペアリング状態" hint="QR の期限切れや失敗時は「再スキャン」を押してください">
                 <Text style={{ color: theme.colors.foreground }}>{pairStatus ?? "…"}</Text>
               </SettingsRow>
               <SettingsAction
-                label="重新扫码"
-                actionLabel="重新扫码"
+                label="再スキャン"
+                actionLabel="再スキャン"
                 onPress={() => {
                   setPairAttempt(null);
                   void startPairing();
@@ -259,7 +259,7 @@ function ConnectForm({
               />
             </>
           ) : (
-            <SettingsAction label="扫码配对" actionLabel="开始扫码配对" onPress={() => void startPairing()} />
+            <SettingsAction label="QR ペアリング" actionLabel="QR ペアリングを開始" onPress={() => void startPairing()} />
           )
         ) : null}
       </SettingsCard>
@@ -288,7 +288,7 @@ function PairingPanel({
 
   const start = async () => {
     setError(null);
-    setStatus("等待扫码…");
+    setStatus("スキャン待ち…");
     try {
       const result = await client.rpc(pairingStartRpc, { channel: spec.id, connectionId });
       setAttemptId(result.attemptId);
@@ -323,13 +323,13 @@ function PairingPanel({
   }, [attemptId, client, onRefresh]);
 
   return (
-    <SettingsSection title="扫码配对">
+    <SettingsSection title="QR ペアリング">
       <SettingsCard>
-        <SettingsRow label="状态" hint={spec.hint}>
-          <Text style={{ color: theme.colors.foreground }}>{status ?? "未开始"}</Text>
+        <SettingsRow label="状態" hint={spec.hint}>
+          <Text style={{ color: theme.colors.foreground }}>{status ?? "未開始"}</Text>
         </SettingsRow>
         {qr ? <Image source={{ uri: qr }} style={{ width: 220, height: 220, alignSelf: "center", margin: 12 }} /> : null}
-        <SettingsAction label="配对" actionLabel={attemptId ? "重新扫码" : "开始配对"} onPress={() => void start()} />
+        <SettingsAction label="ペアリング" actionLabel={attemptId ? "再スキャン" : "ペアリング開始"} onPress={() => void start()} />
       </SettingsCard>
       {error ? <Text style={{ color: theme.colors.statusDanger, marginTop: 8 }}>{error}</Text> : null}
     </SettingsSection>
@@ -370,7 +370,7 @@ function ConnectionDetail({
     setNotice(null);
     try {
       await client.rpc(saveRpc, { id: config.id, revision: config.revision, name, enabled, target, bindings, policy });
-      setNotice("已保存");
+      setNotice("保存済み");
       onRefresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -391,7 +391,7 @@ function ConnectionDetail({
     setError(null);
     try {
       const result = await client.rpc(testRpc, { id: config.id });
-      setNotice(result.ok ? "连接测试通过" : `连接测试失败：${result.detail ?? "未知原因"}`);
+      setNotice(result.ok ? "接続テスト成功" : `接続テストに失敗しました：${result.detail ?? "原因不明"}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -399,7 +399,7 @@ function ConnectionDetail({
 
   const currentTarget = scope === "default" ? target : bindings[scope] ?? null;
   const scopeOptions = [
-    { value: "default", label: "默认去向" },
+    { value: "default", label: "デフォルト宛先" },
     ...view.conversations.map((conversation) => ({ value: conversation.key, label: conversation.title ?? conversation.key })),
   ];
 
@@ -415,13 +415,13 @@ function ConnectionDetail({
       </View>
       {view.lastError ? <Text style={{ color: theme.colors.statusDanger }}>{view.lastError}</Text> : null}
 
-      <SettingsSection title="连接">
+      <SettingsSection title="接続">
         <SettingsCard>
-          <SettingsInput label="名称" initialValue={config.name} onChangeText={setName} />
-          <SettingsSwitch label="接收消息" value={enabled} onValueChange={setEnabled} />
-          <SettingsAction label="测试" actionLabel="测试连接" onPress={() => void test()} />
-          <SettingsAction label="保存" actionLabel="保存设置" onPress={() => void save()} />
-          <SettingsAction label="删除" actionLabel="删除连接" onPress={() => void disconnect()} />
+          <SettingsInput label="名前" initialValue={config.name} onChangeText={setName} />
+          <SettingsSwitch label="メッセージ受信" value={enabled} onValueChange={setEnabled} />
+          <SettingsAction label="テスト" actionLabel="接続テスト" onPress={() => void test()} />
+          <SettingsAction label="保存" actionLabel="設定を保存" onPress={() => void save()} />
+          <SettingsAction label="削除" actionLabel="接続を削除" onPress={() => void disconnect()} />
         </SettingsCard>
       </SettingsSection>
 
@@ -429,10 +429,10 @@ function ConnectionDetail({
         <PairingPanel theme={theme} spec={spec} client={client} connectionId={config.id} onRefresh={onRefresh} />
       ) : null}
 
-      <SettingsSection title="消息去向">
+      <SettingsSection title="メッセージ宛先">
         <SettingsCard>
           <SettingsSelect
-            label="配置范围"
+            label="設定範囲"
             value={scope}
             options={scopeOptions}
             onValueChange={(value) => setScope(value)}
@@ -454,26 +454,26 @@ function ConnectionDetail({
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="访问策略">
+      <SettingsSection title="アクセスポリシー">
         <PolicyEditor policy={policy} onChange={setPolicy} />
       </SettingsSection>
 
       {view.pendingGroups.length ? (
-        <SettingsSection title="待审批群组">
+        <SettingsSection title="承認待ちグループ">
           <SettingsCard>
             {view.pendingGroups.map((group) => (
               <SettingsRow key={group.id} label={group.title ?? group.id}>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <SettingsAction
-                    label="通过"
-                    actionLabel="通过"
+                    label="通過"
+                    actionLabel="通過"
                     onPress={() => {
                       void client.rpc(reviewRpc, { id: config.id, chatId: group.id, approve: true }).then(onRefresh);
                     }}
                   />
                   <SettingsAction
-                    label="拒绝"
-                    actionLabel="拒绝"
+                    label="拒否"
+                    actionLabel="拒否"
                     onPress={() => {
                       void client.rpc(reviewRpc, { id: config.id, chatId: group.id, approve: false }).then(onRefresh);
                     }}
@@ -486,13 +486,13 @@ function ConnectionDetail({
       ) : null}
 
       {view.groups.length ? (
-        <SettingsSection title="已接入群组">
+        <SettingsSection title="接続済みグループ">
           <SettingsCard>
             {view.groups.map((group) => (
               <SettingsRow key={group.id} label={group.title ?? group.id}>
                 <SettingsAction
-                  label="移出"
-                  actionLabel="移出"
+                  label="除外"
+                  actionLabel="除外"
                   onPress={() => {
                     void client.rpc(revokeRpc, { id: config.id, chatId: group.id }).then(onRefresh);
                   }}
@@ -504,7 +504,7 @@ function ConnectionDetail({
       ) : null}
 
       {view.conversations.length ? (
-        <SettingsSection title="已关联会话">
+        <SettingsSection title="関連付け済み会話">
           <SettingsCard>
             {view.conversations.map((conversation) => (
               <SettingsRow
@@ -529,10 +529,10 @@ function GlobalSettingsSection({ theme }: { theme: PluginScreenProps["theme"] })
   const settings = useSettings(imSettings);
   if (settings.status !== "ready") {
     return (
-      <SettingsSection title="通用设置">
+      <SettingsSection title="一般設定">
         <SettingsCard>
           <Text style={{ color: theme.colors.foregroundMuted }}>
-            {settings.status === "loading" ? "设置加载中…" : "设置不可用"}
+            {settings.status === "loading" ? "設定を読み込み中…" : "設定を利用できません"}
           </Text>
         </SettingsCard>
       </SettingsSection>
@@ -552,21 +552,21 @@ function GlobalSettingsSection({ theme }: { theme: PluginScreenProps["theme"] })
     />
   );
   return (
-    <SettingsSection title="通用设置">
+    <SettingsSection title="一般設定">
       <SettingsCard>
-        {numberField("imageMaxDownloadMb", "图片原图上限 (MB)")}
-        {numberField("imageMaxSingleMb", "模型输入单张上限 (MB)")}
-        {numberField("imageMaxTotalMb", "模型输入总计上限 (MB)")}
-        {numberField("imageMaxCount", "每条消息图片数上限")}
-        {numberField("attachmentTtlHours", "附件保留 (小时，-1 永久)")}
-        {numberField("deferTimeoutMinutes", "结果补发等待 (分钟)")}
+        {numberField("imageMaxDownloadMb", "画像オリジナルの上限 (MB)")}
+        {numberField("imageMaxSingleMb", "モデル入力の1枚あたり上限 (MB)")}
+        {numberField("imageMaxTotalMb", "モデル入力の合計上限 (MB)")}
+        {numberField("imageMaxCount", "1メッセージあたりの画像数上限")}
+        {numberField("attachmentTtlHours", "添付ファイルの保持（時間、-1 で無期限）")}
+        {numberField("deferTimeoutMinutes", "結果再送の待ち時間（分）")}
         <SettingsSelect
-          label="忙时行为"
-          hint="新消息在任务运行中到达时的处理"
+          label="ビジー時の動作"
+          hint="タスク実行中に新着メッセージが届いた場合の動作"
           value={values.busyMode}
           options={[
-            { value: "queue", label: "排队" },
-            { value: "steer", label: "插话" },
+            { value: "queue", label: "キュー" },
+            { value: "steer", label: "割り込み" },
           ]}
           onValueChange={(value) => void save({ ...values, busyMode: value as "queue" | "steer" }, revision)}
         />
@@ -653,9 +653,9 @@ export function ImScreen({ theme, layout, client }: PluginScreenProps & { client
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.surface0 }} contentContainerStyle={{ padding: compact ? 12 : 20, gap: 12 }}>
-      <Text style={{ color: theme.colors.foreground, fontSize: 20 }}>IM 机器人</Text>
+      <Text style={{ color: theme.colors.foreground, fontSize: 20 }}>IM bot</Text>
       <Text style={{ color: theme.colors.foregroundMuted }}>
-        把飞书、微信、钉钉、企业微信、QQ、Slack、Telegram、Discord、WhatsApp、iMessage、Matrix 接入 Paseo agent。
+        把Feishu、WeChat、DingTalk、WeCom、QQ、Slack、Telegram、Discord、WhatsApp、iMessage、Matrix 接続 Paseo agent。
       </Text>
       <SettingsCard>
         {CHANNEL_LIST.map((spec) => {
@@ -669,7 +669,7 @@ export function ImScreen({ theme, layout, client }: PluginScreenProps & { client
             >
               <Text style={{ color: theme.colors.foreground, flex: 1 }}>{spec.title}</Text>
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
-                {connections.length ? `${activeCount}/${connections.length} 在线` : "未接入"}
+                {connections.length ? `${activeCount}/${connections.length} オンライン` : "未接続"}
               </Text>
             </Pressable>
           );

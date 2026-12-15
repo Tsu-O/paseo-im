@@ -1,7 +1,7 @@
 import type { ChannelAdapter, AdapterContext } from "./channels/types.ts";
 import type { SendResult } from "../shared/model.ts";
 
-const PLACEHOLDER = "⏳ 正在处理…";
+const PLACEHOLDER = "⏳ 処理中…";
 
 /** Per-conversation progress lifecycle driven by the bridge. The backend
  * follows the channel capability: edit in place, native stream, typing
@@ -29,7 +29,7 @@ export function createProgressSink(
   async function editInPlace(text: string): Promise<void> {
     if (!messageId) return;
     await adapter.editMessage!(messageId, chatId, text).catch((error) => {
-      log("warn", `进度消息更新失败：${(error as Error).message}`);
+      log("warn", `進行メッセージの更新に失敗しました：${(error as Error).message}`);
     });
   }
 
@@ -77,7 +77,7 @@ export function createProgressSink(
     },
     async abandon() {
       if (mode === "edit" && messageId) {
-        await editInPlace("任务未完成，请在 Paseo 中查看详情。");
+        await editInPlace("タスクは完了しませんでした。Paseo で詳細を確認してください。");
       }
     },
   };

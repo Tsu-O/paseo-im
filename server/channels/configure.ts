@@ -20,7 +20,7 @@ export function defaultConfigure(channel: ChannelId, fields: Record<string, stri
 export function requireFields(specs: FieldSpec[], fields: Record<string, string>): void {
   for (const spec of specs) {
     if (spec.required && !(fields[spec.key]?.trim())) {
-      throw new UserFacingError(`缺少必填字段：${spec.label}`);
+      throw new UserFacingError(`必須フィールドが未入力です：${spec.label}`);
     }
   }
 }

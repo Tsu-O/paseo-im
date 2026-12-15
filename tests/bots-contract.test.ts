@@ -1,4 +1,4 @@
-/** bots-contract/v1 集成测试：loader 热载/容错/锁 + 契约路由 + F23 发送侧拦截。 */
+/** bots-contract/v1 集成テスト：loader 热载/容错/锁 + 契约路由 + F23 发送侧拦截。 */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -63,7 +63,7 @@ async function writeAtomic(file: string, value: unknown): Promise<void> {
 async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!check()) {
-    if (Date.now() > deadline) throw new Error("until：条件等待超时");
+    if (Date.now() > deadline) throw new Error("until：条件等待タイムアウト");
     await sleep(10);
   }
 }
@@ -94,7 +94,7 @@ test("loader：合法契约文件载入，原子改写后热更新（debounce）
     await until(() => loader.all[0]?.agentId === "agent-next");
     assert.equal(loader.all[0]?.sensitiveCheck, true);
     assert.deepEqual(loader.all[0]?.patterns, DEFAULT_SENSITIVE_PATTERNS);
-    assert.ok(captured.logs.some((line) => line.includes("已载入 1 条契约 target")));
+    assert.ok(captured.logs.some((line) => line.includes("1 件の contract target を読み込みました")));
   } finally {
     await loader.stop();
     await rm(dir, { recursive: true, force: true });
@@ -114,7 +114,7 @@ test("loader：version 非 bots-contract/v1 忽略（空注册表 + breadcrumb�
     await writeFile(file, JSON.stringify({ version: "bots-contract/v2", targets: [entry()] }), "utf8");
     await loader.start();
     assert.equal(loader.all.length, 0);
-    assert.ok(captured.logs.some((line) => line.startsWith("warn:") && line.includes("已忽略")));
+    assert.ok(captured.logs.some((line) => line.startsWith("warn:") && line.includes("無視しました")));
   } finally {
     await loader.stop();
     await rm(dir, { recursive: true, force: true });
@@ -129,7 +129,7 @@ test("loader：坏 JSON 容错为空注册表，修复后热载恢复", async ()
     await writeFile(file, "{ not json", "utf8");
     await loader.start();
     assert.equal(loader.all.length, 0);
-    assert.ok(captured.logs.some((line) => line.includes("已忽略")));
+    assert.ok(captured.logs.some((line) => line.includes("無視しました")));
 
     await writeAtomic(file, doc([entry()]));
     await until(() => loader.all.length === 1);
@@ -154,7 +154,7 @@ test("loader：watch 失败退固定轮询，轮询仍能热载", async () => {
   });
   try {
     await loader.start();
-    assert.ok(captured.logs.some((line) => line.includes("轮询")));
+    assert.ok(captured.logs.some((line) => line.includes("ポーリング")));
     await writeAtomic(file, doc([entry()]));
     await until(() => loader.all.length === 1);
   } finally {
@@ -189,7 +189,7 @@ test("loader：锁文件防重复热载实例；陈旧锁接管；让位者不�
       try {
         await passive.start();
         assert.equal(passive.holdsLock, false);
-        assert.ok(passiveLogs.logs.some((line) => line.includes("仅静态加载")));
+        assert.ok(passiveLogs.logs.some((line) => line.includes("静的ロードのみ")));
         assert.equal(passive.all.length, 0);
       } finally {
         await passive.stop();
@@ -207,7 +207,7 @@ test("loader：锁文件防重复热载实例；陈旧锁接管；让位者不�
     try {
       await stale.start();
       assert.equal(stale.holdsLock, true);
-      assert.ok(!staleLogs.logs.some((line) => line.includes("仅静态加载")));
+      assert.ok(!staleLogs.logs.some((line) => line.includes("静的ロードのみ")));
     } finally {
       await stale.stop();
     }
@@ -222,7 +222,7 @@ function connection(target: Target | null): Connection {
   return connectionSchema.parse({
     id: CONNECTION_ID,
     channel: "telegram",
-    name: "契约测试",
+    name: "契约テスト",
     enabled: true,
     target,
     policy: emptyPolicy(),
@@ -235,7 +235,7 @@ function connection(target: Target | null): Connection {
 
 const contractEntry = (): PaseoImTargetEntry[] => [entry({ agentId: AGENT_ID, sensitiveCheck: false })];
 
-test("resolveTarget：显式绑定 > 默认去向 > 契约回退", () => {
+test("resolveTarget：显式绑定 > デフォルト宛先 > 契约回退", () => {
   const targets = contractEntry();
   const bound = connection(null);
   bound.bindings = { "dm:100": { kind: "agent", agentId: "bound-agent", sharedHistory: false } };
@@ -323,7 +323,7 @@ async function harness(options: {
         status: "idle",
         final: null,
         error: null,
-        lastMessage: "模型回答",
+        lastMessage: "モデル回答",
       },
     async respondToPermission(args: unknown) {
       agentCalls.respond.push(args);
@@ -372,7 +372,7 @@ test("契约 agent 绑定路由：无显式去向时入站消息路由到契约�
     await h.queue.idle();
     assert.equal(h.agentCalls.send.length, 1);
     assert.ok(h.agentCalls.send[0]!.text.includes("帮我看看构建日志"));
-    assert.ok(h.sent.some((out) => out.text === "模型回答"));
+    assert.ok(h.sent.some((out) => out.text === "モデル回答"));
     const job = h.state.job("m1");
     assert.equal(job?.delivery, "done");
     assert.equal(job?.agentId, AGENT_ID);
@@ -455,19 +455,19 @@ test("F23 仅约束 sensitiveCheck=true 的契约条目；无契约注册表不�
   }
 });
 
-test("F23 超时补发路径同样整条拦截", async () => {
-  let waitResult: unknown = { status: "idle", final: null, error: null, lastMessage: "模型回答" };
+test("F23 タイムアウト补发路径同样整条拦截", async () => {
+  let waitResult: unknown = { status: "idle", final: null, error: null, lastMessage: "モデル回答" };
   const h = await harness({
     target: { kind: "agent", agentId: AGENT_ID, sharedHistory: false },
     contractTargets: [entry({ sensitiveCheck: true, patterns: DEFAULT_SENSITIVE_PATTERNS })],
     waitResult: () => waitResult,
   });
   try {
-    // 先走一次正常投递，再把任务回拨成「超时待补发」并换成敏感回复，走
+    // 先走一次正常投递，再把任务回拨成「タイムアウト待补发」并换成敏感回复，走
     // resumeDeferred → deliverAnswer。
     await h.bridge.handle(dmMessage());
     await h.queue.idle();
-    assert.ok(h.sent.some((out) => out.text === "模型回答"));
+    assert.ok(h.sent.some((out) => out.text === "モデル回答"));
     assert.equal(h.state.job("m1")?.delivery, "done");
     waitResult = { status: "idle", final: null, error: null, lastMessage: "token ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
     await h.state.mutate((draft) => {

@@ -124,7 +124,7 @@ export const pairingStartRpc = defineRpc({
     .object({
       channel: z.enum(CHANNEL_IDS),
       connectionId: z.uuid().optional(),
-      /** owner=发 64hex 配对码（用户在渠道 dm 发「配对 <code>」完成绑定）；缺省=扫码渠道走扫码，否则 owner。 */
+      /** owner=发 64hex ペアリング码（用户在渠道 dm 发「ペアリング <code>」完成绑定）；缺省=扫码渠道走扫码，否则 owner。 */
       mode: z.enum(["qr", "owner"]).optional(),
     })
     .strict(),

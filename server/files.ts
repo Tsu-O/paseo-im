@@ -13,12 +13,12 @@ export async function readJson<T>(
     raw = await readFile(path, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw new Error(`无法读取 ${path}: ${(error as Error).message}`);
+    throw new Error(`${path} を読み取れません: ${(error as Error).message}`);
   }
   try {
     return parse(JSON.parse(raw));
   } catch (error) {
-    throw new Error(`无法解析 ${path}: ${(error as Error).message}`);
+    throw new Error(`${path} をパースできません: ${(error as Error).message}`);
   }
 }
 

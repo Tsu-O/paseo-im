@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** routing 迁移纯函数：改连接去向时跟随旧 agent 的会话/绑定迁移规则。 */
+/** routing 迁移纯函数：改接続去向时跟随旧 agent 的会话/绑定迁移规则。 */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { migrateBindingTargets, migrateConversationTargets } from "../server/routing.ts";
@@ -22,7 +22,7 @@ describe("migrateConversationTargets", () => {
     );
   });
 
-  it("agent→workspace：跟随旧 agent 的会话解除绑定（回归默认去向）", () => {
+  it("agent→workspace：跟随旧 agent 的会话解除绑定（回归デフォルト宛先）", () => {
     const conversations = {
       "dm:a": { agentId: "old-agent" },
       "dm:b": { agentId: "other-agent" },
@@ -53,7 +53,7 @@ describe("migrateBindingTargets", () => {
     });
   });
 
-  it("agent→workspace：解除指向旧 agent 的绑定，回归默认去向", () => {
+  it("agent→workspace：解除指向旧 agent 的绑定，回归デフォルト宛先", () => {
     const result = migrateBindingTargets(
       { "dm:a": agent("old-agent"), "dm:b": agent("other-agent") },
       "old-agent",

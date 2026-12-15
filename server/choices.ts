@@ -1,5 +1,5 @@
-/** choices RPC 的纯映射：providers.snapshot 的 entries → 选择器模型。
- * 不可用/无模型的 provider 不进选择器（验收期发现 Muse 空模型项导致"随机选到不可用模型"）。 */
+/** choices RPC 的纯映射：providers.snapshot 的 entries → 选择器モデル。
+ * 不可用/无モデル的 provider 不进选择器（验收期发现 Muse 空モデル项导致"利用できないモデルがランダムに選択されました"）。 */
 
 export interface ProviderChoice {
   id: string;
@@ -38,7 +38,7 @@ export function mapProviderChoices(providerEntries: unknown[]): ProviderChoice[]
       );
       return [{ id, label: record.label ?? id, modes, thinking }];
     });
-    // 不可用/无模型的 provider（如未配置的插件 provider）不进选择器
+    // 不可用/无モデル的 provider（如未配置的插件 provider）不进选择器
     if (!models.length) return [];
     return [
       {

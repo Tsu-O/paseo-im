@@ -149,7 +149,7 @@ async function makeCtx(overrides: Partial<AdapterContext<DiscordConnection>> = {
     config: {
       channel: "discord",
       id: CONNECTION_ID,
-      name: "测试连接",
+      name: "接続テスト",
       enabled: true,
       target: null,
       policy: {
@@ -187,7 +187,7 @@ function cleanup(...dirs: string[]): () => Promise<void> {
 async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<void> {
   const start = Date.now();
   while (!predicate()) {
-    if (Date.now() - start > timeoutMs) throw new Error("waitFor 超时");
+    if (Date.now() - start > timeoutMs) throw new Error("waitFor タイムアウト");
     await delay(10);
   }
 }
@@ -337,13 +337,13 @@ test("start rejects when token is missing or malformed", async (t) => {
   t.after(cleanup(dataDir, mediaDir));
   await assert.rejects(
     createAdapter(ctx, env.deps).start(),
-    (error: unknown) => error instanceof UserFacingError && /缺少 Discord Bot Token/.test(error.message),
+    (error: unknown) => error instanceof UserFacingError && /Discord Bot Token がありません/.test(error.message),
   );
   const { ctx: ctx2, dataDir: dataDir2, mediaDir: mediaDir2 } = await makeCtx({ secrets: { token: "abc" } });
   t.after(cleanup(dataDir2, mediaDir2));
   await assert.rejects(
     createAdapter(ctx2, env.deps).start(),
-    (error: unknown) => error instanceof UserFacingError && /格式不正确/.test(error.message),
+    (error: unknown) => error instanceof UserFacingError && /形式が正しくありません/.test(error.message),
   );
   assert.equal(env.calls.length, 0);
 });
@@ -373,7 +373,7 @@ test("start rejects when token identity mismatches the saved bot", async (t) => 
   t.after(() => adapter.stop());
   await assert.rejects(
     adapter.start(),
-    (error: unknown) => error instanceof UserFacingError && /不一致/.test(error.message),
+    (error: unknown) => error instanceof UserFacingError && /一致しません/.test(error.message),
   );
   assert.equal(env.sockets.length, 0);
 });
@@ -388,7 +388,7 @@ test("start rejects when gateway url is absent", async (t) => {
   t.after(() => adapter.stop());
   await assert.rejects(
     adapter.start(),
-    (error: unknown) => error instanceof UserFacingError && /Gateway 地址/.test(error.message),
+    (error: unknown) => error instanceof UserFacingError && /Gateway アドレス/.test(error.message),
   );
   assert.equal(env.sockets.length, 0);
 });
@@ -408,7 +408,7 @@ test("transient close before READY reports onError and reconnects", async (t) =>
   socket.close(4001, "network blip");
   await started; // transient failures resolve start(); onError carries the report
   assert.equal(errors.length, 1);
-  assert.match(errors[0].message, /Discord Gateway 连接关闭（4001）/);
+  assert.match(errors[0].message, /Discord Gateway 接続が閉じました（4001）/);
   await waitFor(() => env.sockets.length === 2, 3000); // backoff [1s] fired
   assert.match(env.calls[env.calls.length - 1].path, /\/gateway\/bot/);
 });
@@ -956,14 +956,14 @@ test("testConnection reports ok and failure details", async (t) => {
   env.handlers.set("GET /users/@me", () => ({ id: "111111111111111111", username: "other", bot: true }));
   const mismatch = await adapter.testConnection!();
   assert.equal(mismatch.ok, false);
-  assert.match(mismatch.detail ?? "", /不一致/);
+  assert.match(mismatch.detail ?? "", /一致しません/);
 
   env.handlers.set("GET /users/@me", () => {
     throw new DiscordRestError(401, 0, "401: Unauthorized");
   });
   const bad = await adapter.testConnection!();
   assert.equal(bad.ok, false);
-  assert.match(bad.detail ?? "", /Token 无效/);
+  assert.match(bad.detail ?? "", /Token が無効/);
 });
 
 test("leaveChat leaves the owning guild and ignores DMs", async (t) => {
@@ -1124,7 +1124,7 @@ test("chunkText hard-splits oversized lines inside fences", () => {
 test("protocol helpers: mention stripping, thread names, snowflakes", () => {
   assert.equal(stripBotMention(`<@${BOT_ID}>hi<@!${BOT_ID}>`, BOT_ID), "hi");
   assert.equal(threadName(`  <@${BOT_ID}> 多  空格 `, BOT_ID), "多 空格");
-  assert.equal(threadName("", BOT_ID), "Paseo 会话");
+  assert.equal(threadName("", BOT_ID), "Paseo 会話");
   assert.equal(threadName("长".repeat(150), BOT_ID).length, 100);
   assert.equal(snowflakeTimestamp("1000000000000000001"), Number((BigInt("1000000000000000001") >> 22n) + 1_420_070_400_000n));
   assert.equal(snowflakeTimestamp("nope"), undefined);

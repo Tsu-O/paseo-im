@@ -262,7 +262,7 @@ async function replyPayload(response: Response, crypto: WecomCrypto): Promise<Re
 test("configure 校验必填字段并拆分机密、派生 callbackSecret", () => {
   assert.throws(() => definition.configure({}), (error: unknown) => {
     assert.ok(error instanceof UserFacingError);
-    assert.match(error.message, /缺少必填字段：企业 ID/);
+    assert.match(error.message, /必須フィールドが未入力です/);
     return true;
   });
   const fields = {

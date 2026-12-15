@@ -10,7 +10,7 @@ import { z } from "zod";
 
 export const CONTRACT_VERSION = "bots-contract/v1";
 
-/** F23 默认敏感模式集（与 bots+ DEFAULT_SENSITIVE_PATTERNS 逐字对照，仅供测试
+/** F23 デフォルト敏感モード集（与 bots+ DEFAULT_SENSITIVE_PATTERNS 逐字对照，仅供テスト
  * 校验两侧一致；运行时 patterns 一律以契约文件携带的为准，本仓不下发规则）。 */
 export const DEFAULT_SENSITIVE_PATTERNS: string[] = [
   "sk-[A-Za-z0-9]{20,}",
@@ -20,7 +20,7 @@ export const DEFAULT_SENSITIVE_PATTERNS: string[] = [
   "\\b(?:192\\.168|10\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01]))\\.\\d{1,3}\\.\\d{1,3}\\b",
 ];
 
-/** bots+ → paseo-im（bot 主聊天 target 注册表；sensitiveCheck 由 F23 开关+默认规则集驱动）。 */
+/** bots+ → paseo-im（bot 主聊天 target 注册表；sensitiveCheck 由 F23 开关+デフォルト规则集驱动）。 */
 export const paseoImTargetsV1 = z
   .object({
     version: z.literal(CONTRACT_VERSION),
@@ -43,7 +43,7 @@ export type PaseoImTargetEntry = PaseoImTargetsV1["targets"][number];
 
 export type BreadcrumbLog = (level: "info" | "warn" | "error", message: string) => void;
 
-/** 契约目录：$PASEO_HOME/plugin-data/bots-contract/（home 为空时回退 env/默认 HOME）。 */
+/** 契约目录：$PASEO_HOME/plugin-data/bots-contract/（home 为空时回退 env/デフォルト HOME）。 */
 export function botsContractDir(home: string = process.env.PASEO_HOME || join(homedir(), ".paseo")): string {
   return join(home || process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "bots-contract");
 }
@@ -60,7 +60,7 @@ export interface WatchHandle {
   close(): void;
 }
 
-/** 目录监听 seam：生产用 node:fs.watch，测试注入故障实现验证轮询回退。
+/** 目录监听 seam：生产用 node:fs.watch，テスト注入故障实现验证轮询回退。
  * onError 覆盖创建失败（同步抛出）与运行期 error 事件两种情况。 */
 export type WatchImpl = (
   dir: string,
@@ -95,9 +95,9 @@ export interface BotsContractLoaderOptions {
   /** 契约文件完整路径；缺省按 home/env 推导 paseo-im-targets.json。 */
   file?: string;
   home?: string;
-  /** 热载去抖（生产默认 500ms）。 */
+  /** 热载去抖（生产デフォルト 500ms）。 */
   debounceMs?: number;
-  /** watch 故障时的轮询间隔（生产默认 30s）。 */
+  /** watch 故障时的轮询间隔（生产デフォルト 30s）。 */
   pollMs?: number;
   watchImpl?: WatchImpl;
 }
@@ -150,7 +150,7 @@ export class BotsContractLoader {
       this.ownsLock = await this.acquireLock();
     } catch (error) {
       this.ownsLock = false;
-      this.log("warn", `[bots-contract] 契约锁初始化失败（${(error as Error).message}），本实例仅静态加载。`);
+      this.log("warn", `[bots-contract] contract ロックの初期化に失敗しました（${(error as Error).message}）。このインスタンスは静的ロードのみです。`);
     }
     await this.reload();
     if (this.ownsLock) this.startWatch();
@@ -190,17 +190,17 @@ export class BotsContractLoader {
       raw = await readFile(this.file, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        this.apply([], "契约文件缺失（等待 bots+ 首次写入）");
+        this.apply([], "contract ファイルがありません（bots+ の初回書き込み待ち）");
         return;
       }
-      this.apply([], `契约文件读取失败：${(error as Error).message}`);
+      this.apply([], `contract ファイルの読み取りに失敗しました：${(error as Error).message}`);
       return;
     }
     let parsed: PaseoImTargetsV1;
     try {
       parsed = paseoImTargetsV1.parse(JSON.parse(raw));
     } catch (error) {
-      this.apply([], `契约文件无效，已忽略：${(error as Error).message.slice(0, 200)}`);
+      this.apply([], `contract ファイルが無効なため無視しました：${(error as Error).message.slice(0, 200)}`);
       return;
     }
     this.apply(parsed.targets, null);
@@ -212,9 +212,9 @@ export class BotsContractLoader {
     const changed = snapshot !== this.lastSnapshot;
     this.lastSnapshot = snapshot;
     this.lastProblem = problem;
-    if (problem) this.log("warn", `[bots-contract] ${problem}；按空 target 注册表处理。`);
+    if (problem) this.log("warn", `[bots-contract] ${problem}。空の target レジストリとして処理します。`);
     this.targets = next;
-    if (changed) this.log("info", `[bots-contract] 已载入 ${next.length} 条契约 target（${basename(this.file)}）。`);
+    if (changed) this.log("info", `[bots-contract] ${next.length} 件の contract target を読み込みました（${basename(this.file)}）。`);
   }
 
   /** 契约目录锁：写 pid 防重复热载实例。陈旧锁（持有进程已死）接管，
@@ -245,7 +245,7 @@ export class BotsContractLoader {
     }
     if (owner === process.pid) return true;
     if (owner !== null && Number.isFinite(owner) && pidAlive(owner)) {
-      this.log("warn", `[bots-contract] 契约热载已由进程 ${owner} 持有（${lockPath}），本实例仅静态加载。`);
+      this.log("warn", `[bots-contract] contract ホットリロードはプロセス ${owner} が保持しています（${lockPath}）。このインスタンスは静的ロードのみです。`);
       return false;
     }
     // 陈旧锁：接管（写入非原子，双进程竞抢时后写者胜，代价只是重复热载日志）。
@@ -254,7 +254,7 @@ export class BotsContractLoader {
       await write(process.pid);
       return true;
     } catch (error) {
-      this.log("warn", `[bots-contract] 契约锁接管失败（${(error as Error).message}），本实例仅静态加载。`);
+      this.log("warn", `[bots-contract] contract ロックの引き継ぎに失敗しました（${(error as Error).message}）。このインスタンスは静的ロードのみです。`);
       return false;
     }
   }
@@ -269,18 +269,18 @@ export class BotsContractLoader {
     const onWatchError = (reason: string): void => {
       if (!this.watcher) return;
       this.watcher = null;
-      this.fallbackToPoll(`契约目录监听故障（${reason}）`);
+      this.fallbackToPoll(`contract ディレクトリ監視の故障（${reason}）`);
     };
     try {
       this.watcher = this.watchImpl(dir, onEvent, onWatchError);
     } catch (error) {
-      this.fallbackToPoll(`契约目录监听失败（${(error as Error).message}）`);
+      this.fallbackToPoll(`contract ディレクトリの監視に失敗しました（${(error as Error).message}）`);
     }
   }
 
   private fallbackToPoll(reason: string): void {
     if (this.pollTimer) return;
-    this.log("warn", `[bots-contract] ${reason}，改为 ${Math.round(this.pollMs / 1000)}s 轮询热载。`);
+    this.log("warn", `[bots-contract] ${reason}。${Math.round(this.pollMs / 1000)}s ポーリングによるホットリロードに切り替えます。`);
     this.pollTimer = setInterval(() => void this.reload(), this.pollMs);
     this.pollTimer.unref?.();
   }

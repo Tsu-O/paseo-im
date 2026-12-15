@@ -32,5 +32,5 @@ export function isAuthorized({ message, policy, isAdmin }: AccessInput): boolean
 }
 
 export function deniedHint(policy: Policy): string {
-  return `当前账号未被授权使用此机器人（directMessages=${policy.directMessages}, groupUsers=${policy.groupUsers}）。请在 Paseo → IM 的访问策略中添加你的用户 ID。`;
+  return `このアカウントはこの bot の利用を許可されていません（directMessages=${policy.directMessages}, groupUsers=${policy.groupUsers}）。Paseo → IM のアクセスポリシーにあなたのユーザー ID を追加してください。`;
 }

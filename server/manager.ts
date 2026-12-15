@@ -52,7 +52,7 @@ const pairingTtlMs = 30 * 60_000;
 export class Manager {
   readonly registry = new Registry();
   readonly secrets = new SecretStore();
-  /** owner 配对码账本（进程内存；明文码不落盘）。 */
+  /** owner ペアリング码账本（进程内存；明文码不落盘）。 */
   readonly pairingBook = new OwnerPairingBook();
   private readonly active = new Map<string, ActiveConnection>();
   private readonly attempts = new Map<string, PairingAttempt>();
@@ -105,7 +105,7 @@ export class Manager {
     for (const connection of this.registry.list()) {
       if (connection.enabled) {
         void this.activate(connection).catch((error) => {
-          console.error(`[paseo-im ${connection.channel}/${connection.name}] 启动失败：${(error as Error).message}`);
+          console.error(`[paseo-im ${connection.channel}/${connection.name}] 起動に失敗しました：${(error as Error).message}`);
         });
       }
     }
@@ -143,17 +143,17 @@ export class Manager {
       } catch (error) {
         lastError = error as Error;
         await sleep(5000, this.controller.signal).catch(() => {
-          throw new UserFacingError("插件正在停止，无法连接本地 Paseo daemon。");
+          throw new UserFacingError("プラグインが停止中のため、ローカルの Paseo daemon に接続できません。");
         });
       }
     }
     this.daemonPromise = null;
-    throw new UserFacingError(`无法连接本地 Paseo daemon：${lastError?.message ?? "超时"}`);
+    throw new UserFacingError(`ローカルの Paseo daemon に接続できません：${lastError?.message ?? "タイムアウト"}`);
   }
 
   private definition(channel: ChannelId): ChannelDefinition {
     const definition = CHANNEL_DEFINITIONS[channel];
-    if (!definition) throw new UserFacingError(`未实现的渠道：${channel}`);
+    if (!definition) throw new UserFacingError(`未実装のチャンネル：${channel}`);
     return definition;
   }
 
@@ -165,7 +165,7 @@ export class Manager {
       .find((entry) => entry.enabled && entry.id !== selfId && entry.channel === channel && entry.name === name);
     if (clash) {
       throw new UserFacingError(
-        `已存在同渠道同名的启用连接「${clash.name}」（${clash.id.slice(0, 8)}）；同渠道同名多实例会竞速同一渠道会话，请先改名或停用原连接。`,
+        `同じチャンネル・同名の有効な接続「${clash.name}」（${clash.id.slice(0, 8)}）が既に存在します。同名多インスタンスは同一チャンネル会話を競合するため、先に改名するか元の接続を無効化してください。`,
       );
     }
   }
@@ -205,7 +205,7 @@ export class Manager {
     policy?: Connection["policy"];
   }): Promise<{ connection: Connection }> {
     const current = this.registry.get(input.id);
-    if (!current) throw new UserFacingError("连接不存在。");
+    if (!current) throw new UserFacingError("接続が存在しません。");
     const next = connectionSchema.parse({
       ...current,
       ...(input.name !== undefined ? { name: input.name } : {}),
@@ -285,7 +285,7 @@ export class Manager {
 
   async review(id: string, chatId: string, approve: boolean): Promise<{ approved: boolean }> {
     const state = this.active.get(id)?.state;
-    if (!state) throw new UserFacingError("连接未运行，无法审批。");
+    if (!state) throw new UserFacingError("接続が動作していないため承認できません。");
     const pending = state.get().pendingGroups[chatId];
     if (!pending) return { approved: false };
     await state.mutate((draft) => {
@@ -300,25 +300,25 @@ export class Manager {
 
   async pairingStart(channel: ChannelId, connectionId?: string, mode?: "qr" | "owner"): Promise<{ attemptId: string; code?: string }> {
     const definition = this.definition(channel);
-    // owner 配对：无扫码会话的渠道（或显式 mode="owner"）走配对码路径——连接必须
-    // 已启用运行（配对回执要经本连接的渠道发回），绑定经 bridge 拦截写入 state。
+    // owner ペアリング：无扫码会话的渠道（或显式 mode="owner"）走ペアリング码路径——接続必须
+    // 已启用运行（ペアリング回执要经本接続的渠道发回），绑定经 bridge 拦截写入 state。
     if (mode !== "qr" && (mode === "owner" || !definition.pairing)) {
       return this.ownerPairingStart(channel, connectionId);
     }
     let connection: Connection;
     if (connectionId) {
       const existing = this.registry.get(connectionId);
-      if (!existing || existing.channel !== channel) throw new UserFacingError("连接不存在或渠道不匹配。");
+      if (!existing || existing.channel !== channel) throw new UserFacingError("接続が存在しないかチャンネルが一致しません。");
       connection = existing;
-      // 配对会话与运行中的适配器会为同一连接各起一条 socket，竞写同一 auth
-      // 目录（WhatsApp 凭据文件会被双写损坏）。重新配对已启用的连接前先停用；
-      // 配对成功后 pairingPoll 会 activate 重新拉起。
+      // ペアリング会话与运行中的适配器会为同一接続各起一条 socket，竞写同一 auth
+      // 目录（WhatsApp 凭据文件会被双写损坏）。重新ペアリング已启用的接続前先停用；
+      // ペアリング成功后 pairingPoll 会 activate 重新拉起。
       if (existing.enabled && this.active.has(existing.id)) {
         await this.deactivate(existing.id);
       }
     } else {
-      // 重复点击「扫码配对」会反复自动建连接：复用最近一条仅由配对自动创建的孤儿
-      // 连接（未启用、无去向、无凭据），避免渠道列表堆积「XX 配对」僵尸行。
+      // 重复点击「QR ペアリング」会反复自动建接続：复用最近一条仅由ペアリング自动创建的孤儿
+      // 接続（未启用、无去向、无凭据），避免渠道列表堆积「XX ペアリング」僵尸行。
       const orphan = [...this.registry.list()]
         .reverse()
         .find((entry) => entry.channel === channel && !entry.enabled && entry.target === null);
@@ -328,7 +328,7 @@ export class Manager {
         const created = connectionSchema.parse({
           id: randomUUID(),
           channel,
-          name: `${CHANNEL_SPECS[channel].title} 配对`,
+          name: `${CHANNEL_SPECS[channel].title} ペアリング`,
           enabled: false,
           target: null,
           policy: emptyPolicy(),
@@ -342,7 +342,7 @@ export class Manager {
     definition.checkPlatform?.();
     const attemptId = randomUUID().replace(/-/g, "").slice(0, 24);
     const session = definition.pairing?.(connection.id, connectionRoot(connection.id));
-    if (!session) throw new UserFacingError("该渠道无需扫码配对，请直接填写凭据。");
+    if (!session) throw new UserFacingError("このチャンネルは QR ペアリング不要です。認証情報を直接続力してください。");
     await session.start();
     this.attempts.set(attemptId, {
       channel,
@@ -353,21 +353,21 @@ export class Manager {
     return { attemptId };
   }
 
-  /** owner 配对发码：目标连接必须已启用运行（无运行中的 bridge 就收不到「配对 <code>」）。
-   *  不带 connectionId 时要求该渠道恰有一条启用连接，多连接须显式指定。 */
+  /** owner ペアリング发码：目标接続必须已启用运行（无运行中的 bridge 就收不到「ペアリング <code>」）。
+   *  不带 connectionId 时要求该渠道恰有一条启用接続，多接続须显式指定。 */
   private async ownerPairingStart(channel: ChannelId, connectionId?: string): Promise<{ attemptId: string; code: string }> {
     let target: Connection;
     if (connectionId) {
       const existing = this.registry.get(connectionId);
-      if (!existing || existing.channel !== channel) throw new UserFacingError("连接不存在或渠道不匹配。");
+      if (!existing || existing.channel !== channel) throw new UserFacingError("接続が存在しないかチャンネルが一致しません。");
       target = existing;
     } else {
       const enabled = this.registry.list().filter((entry) => entry.channel === channel && entry.enabled);
-      if (enabled.length === 0) throw new UserFacingError("该渠道暂无已启用的连接，请先填写凭据连接。");
-      if (enabled.length > 1) throw new UserFacingError("该渠道有多个连接，请指定 connectionId 后再配对。");
+      if (enabled.length === 0) throw new UserFacingError("このチャンネルには有効な接続がありません。先に認証情報を入力して接続してください。");
+      if (enabled.length > 1) throw new UserFacingError("このチャンネルには複数の接続があります。connectionId を指定してからペアリングしてください。");
       target = enabled[0]!;
     }
-    if (!this.active.has(target.id)) throw new UserFacingError("连接未在运行，请先启用连接再配对。");
+    if (!this.active.has(target.id)) throw new UserFacingError("接続が動作していません。先に接続を有効化してからペアリングしてください。");
     return this.pairingBook.start(target.id);
   }
 
@@ -378,7 +378,7 @@ export class Manager {
     connectionId?: string;
     ownerId?: string;
   }> {
-    // owner 配对确认：绑定落盘（hash=发码时的 nonce）即 ok；不进扫码 configure/activate 路径。
+    // owner ペアリング确认：绑定落盘（hash=发码时的 nonce）即 ok；不进扫码 configure/activate 路径。
     const ownerAttempt = this.pairingBook.attempt(attemptId);
     if (ownerAttempt) {
       const pairing = this.active.get(ownerAttempt.connectionId)?.state.get().ownerPairing ?? null;
@@ -389,7 +389,7 @@ export class Manager {
       return outcome;
     }
     const attempt = this.attempts.get(attemptId);
-    if (!attempt) return { status: "expired", detail: "配对会话不存在或已失效，请重新发起。" };
+    if (!attempt) return { status: "expired", detail: "ペアリングセッションが存在しないか無効です。やり直してください。" };
     if (Date.now() > attempt.expiresAt) {
       await attempt.session.stop().catch(() => {});
       this.attempts.delete(attemptId);
@@ -422,13 +422,13 @@ export class Manager {
 
   async test(id: string): Promise<{ ok: boolean; detail: string | null }> {
     const connection = this.registry.get(id);
-    if (!connection) throw new UserFacingError("连接不存在。");
+    if (!connection) throw new UserFacingError("接続が存在しません。");
     let entry = this.active.get(id);
     if (!entry) {
-      if (!connection.enabled) throw new UserFacingError("连接已停用，请先启用后再测试。");
+      if (!connection.enabled) throw new UserFacingError("接続は無効化されています。先に有効化してからテストしてください。");
       await this.activate(connection);
       entry = this.active.get(id);
-      if (!entry) throw new UserFacingError("连接启动失败，请查看错误信息。");
+      if (!entry) throw new UserFacingError("接続の起動に失敗しました。エラーメッセージを確認してください。");
       await entry.startTask.catch(() => {});
     }
     if (!entry.adapter.testConnection) {
@@ -452,7 +452,7 @@ export class Manager {
         connectionId: connection.id,
         config: () => this.registry.get(connection.id) ?? connection,
         adapter: () => {
-          if (!adapter) throw new UserFacingError("适配器尚未就绪。");
+          if (!adapter) throw new UserFacingError("アダプターがまだ準備できていません。");
           return adapter;
         },
         state,
@@ -469,7 +469,7 @@ export class Manager {
       },
       new Router(() => this.daemon(), this.makeLogger(connection), () => this.botsContract.all),
     );
-    // P2b 第一步：outbox 单向通知轮询（bots+ 写、本桥投递 ownerPairing；30s；signal 随连接中止清理）。
+    // P2b 第一步：outbox 单向通知轮询（bots+ 写、本桥投递 ownerPairing；30s；signal 随接続中止清理）。
     bridge.startOutboxPolling();
     const context: AdapterContext = {
       connectionId: connection.id,
@@ -483,7 +483,7 @@ export class Manager {
         console[level === "info" ? "log" : level](`[paseo-im ${connection.channel}/${connection.name}] ${message}`),
       onMessage: (message) => {
         void bridge.handle(message).catch((error) => {
-          console.error(`[paseo-im ${connection.channel}] 处理消息失败：${(error as Error).message}`);
+          console.error(`[paseo-im ${connection.channel}] メッセージ処理に失敗しました：${(error as Error).message}`);
         });
       },
       onGroups: (events) => void this.onGroupEvents(connection.id, events),
@@ -509,7 +509,7 @@ export class Manager {
       .catch((error) => {
         this.errors.set(connection.id, (error as Error).message);
         this.ready.delete(connection.id);
-        console.error(`[paseo-im ${connection.channel}/${connection.name}] 启动失败：${(error as Error).message}`);
+        console.error(`[paseo-im ${connection.channel}/${connection.name}] 起動に失敗しました：${(error as Error).message}`);
       });
   }
 
@@ -521,10 +521,10 @@ export class Manager {
   private resumeOrphanJobs(connection: Connection, entry: ActiveConnection): void {
     const orphans = entry.state.resumableJobs();
     if (!orphans.length) return;
-    console.log(`[paseo-im ${connection.channel}/${connection.name}] 恢复 ${orphans.length} 条中断的在途回复。`);
+    console.log(`[paseo-im ${connection.channel}/${connection.name}] 中断していた ${orphans.length} 件の応答を復旧しました。`);
     for (const job of orphans) {
       void entry.bridge.rerunQueued(job.messageId).catch((error) => {
-        console.error(`[paseo-im ${connection.channel}/${connection.name}] 恢复失败（${job.messageId}）：${(error as Error).message}`);
+        console.error(`[paseo-im ${connection.channel}/${connection.name}] 復旧に失敗しました（${job.messageId}）：${(error as Error).message}`);
       });
     }
   }
@@ -535,8 +535,8 @@ export class Manager {
     this.active.delete(id);
     this.ready.delete(id);
     await entry.adapter.stop().catch(() => {});
-    // adapter 停止后再排空写链：调用方（manager.stop/重载/测试清理）随后才可
-    // 安全删除数据目录，同时避免重载截断最后一次 updateJob 持久化。
+    // adapter 停止后再排空写链：调用方（manager.stop/重载/テスト清理）随后才可
+    // 安全削除数据目录，同时避免重载截断最后一次 updateJob 持久化。
     await entry.state.drain().catch(() => {});
     await entry.startTask.catch(() => {});
   }

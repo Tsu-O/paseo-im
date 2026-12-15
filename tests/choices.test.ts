@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mapProviderChoices } from "../server/choices.ts";
 
-test("过滤 unavailable 与无模型 provider", () => {
+test("过滤 unavailable 与无モデル provider", () => {
   const providers = mapProviderChoices([
     { provider: "omp", label: "Oh My Pi", status: "ready", enabled: true, models: [{ id: "opencode-zen/big-pickle", label: "Big Pickle" }] },
     { provider: "muse", label: "Muse Code", status: "unavailable", enabled: false, models: [] },
-    { provider: "empty", label: "空模型", status: "ready", models: [] },
+    { provider: "empty", label: "空モデル", status: "ready", models: [] },
     { provider: "no-models-key", label: "无 models 键", status: "ready" },
   ]);
   assert.equal(providers.length, 1);
@@ -14,14 +14,14 @@ test("过滤 unavailable 与无模型 provider", () => {
   assert.deepEqual(providers[0]?.models.map((m) => m.id), ["opencode-zen/big-pickle"]);
 });
 
-test("模型元素缺 id 时丢弃该模型", () => {
+test("モデル元素缺 id 时丢弃该モデル", () => {
   const providers = mapProviderChoices([
     { provider: "x", models: [{ id: "m1" }, { label: "无 id" }, { model: "m2" }] },
   ]);
   assert.deepEqual(providers[0]?.models.map((m) => m.id), ["m1", "m2"]);
 });
 
-test("modes 落到模型级，provider.modes 作兜底；thinkingOptions 映射 thinking", () => {
+test("modes 落到モデル级，provider.modes 作兜底；thinkingOptions 映射 thinking", () => {
   const providers = mapProviderChoices([
     {
       provider: "omp",

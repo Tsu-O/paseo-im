@@ -56,7 +56,7 @@ export function stripBotMention(text: unknown, botId: string): string {
 /** Thread name derived from the message that starts the thread (max 100 chars). */
 export function threadName(content: string, botId: string): string {
   const base = stripBotMention(content, botId).replace(/\s+/g, " ").trim();
-  const name = base !== "" ? base : "Paseo 会话";
+  const name = base !== "" ? base : "Paseo 会話";
   return [...name].slice(0, 100).join("");
 }
 
@@ -82,7 +82,7 @@ export function messageTimestamp(message: { id?: unknown; timestamp?: unknown })
  */
 export function chunkText(text: string, limit: number): string[] {
   if (!Number.isInteger(limit) || limit < 64) {
-    throw new RangeError(`Discord 分块上限必须是 >= 64 的整数，收到 ${limit}`);
+    throw new RangeError(`Discord のチャンク上限は 64 以上の整数である必要があります。指定値: ${limit}`);
   }
   if (text === "") return [];
 
@@ -159,12 +159,12 @@ export function toRestStartError(error: unknown): unknown {
   if (error instanceof DiscordRestError) {
     if (error.status === 401) {
       return new UserFacingError(
-        "Discord Bot Token 无效或已被重置，请在连接设置中重新填写 Token。",
+        "Discord Bot Token が無効かリセットされています。接続設定で Token を入力し直してください。",
       );
     }
     if (error.status === 403) {
       return new UserFacingError(
-        "Discord 拒绝了请求（403），请确认机器人已加入对应服务器并具备所需权限。",
+        "Discord がリクエストを拒否しました（403）。bot が対象サーバーに参加していて必要な権限を持っているか確認してください。",
       );
     }
   }
@@ -174,14 +174,14 @@ export function toRestStartError(error: unknown): unknown {
 /** Gateway close-code semantics (ported from dsh-im). */
 export function gatewayCloseError(code: number): Error {
   if (code === 4004) {
-    return new UserFacingError("Discord Bot Token 无效或已被重置，请在连接设置中重新填写 Token。");
+    return new UserFacingError("Discord Bot Token が無効かリセットされています。接続設定で Token を入力し直してください。");
   }
   if (code === 4013 || code === 4014) {
     return new UserFacingError(
-      "Discord Gateway Intents 配置不正确，请在 Discord Developer Portal 的 Bot 设置中开启所需 Privileged Intents（含 Message Content Intent）。",
+      "Discord Gateway Intents の設定が正しくありません。Discord Developer Portal の Bot 設定で必要な Privileged Intents（Message Content Intent を含む）を有効にしてください。",
     );
   }
-  return new Error(`Discord Gateway 连接关闭（${code || "未知"}）。`);
+  return new Error(`Discord Gateway 接続が閉じました（${code || "不明"}）。`);
 }
 
 export interface GatewaySocketEvent {

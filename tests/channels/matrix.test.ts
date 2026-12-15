@@ -259,7 +259,7 @@ describe("matrix definition.configure", () => {
     );
     assert.throws(
       () => definition.configure({ homeserver: "https://matrix.example.org", password: "x" }),
-      (error: unknown) => error instanceof Error && error.message.includes("缺少必填字段"),
+      (error: unknown) => error instanceof Error && error.message.includes("必須フィールドが未入力です"),
     );
   });
 });

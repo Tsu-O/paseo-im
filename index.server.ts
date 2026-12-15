@@ -17,10 +17,10 @@ import {
 import { Manager } from "./server/manager.ts";
 import { dataRoot, paseoHome } from "./server/paths.ts";
 
-// 双栈域名在本机 IPv6 路由黑洞时（如 WSL2 下 api.telegram.org：AAAA 可解析但 SYN 无响应，
-// node 连接竞速 ~400ms 内以 ETIMEDOUT 失败且不回退 v4）所有渠道出站全部瘫痪。
+// 双栈ドメイン在本机 IPv6 路由黑洞时（如 WSL2 下 api.telegram.org：AAAA 可解析但 SYN 无响应，
+// node 接続竞速 ~400ms 内以 ETIMEDOUT 失败且不回退 v4）所有渠道出站全部瘫痪。
 // 实测（node v24）：dns ipv4first + 关闭 autoSelectFamily 竞速后 fetch api.telegram.org 200。
-// 只影响解析顺序偏好：仅有 AAAA 的域名仍走 IPv6，无副作用。
+// 只影响解析顺序偏好：仅有 AAAA 的ドメイン仍走 IPv6，无副作用。
 dns.setDefaultResultOrder("ipv4first");
 net.setDefaultAutoSelectFamily(false);
 

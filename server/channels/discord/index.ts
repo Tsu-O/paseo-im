@@ -192,7 +192,7 @@ export class DiscordAdapter implements ChannelAdapter {
     this.clearHeartbeat();
     const pending = this.ready;
     this.ready = null;
-    if (pending) pending.reject(new Error("Discord 适配器已停止。"));
+    if (pending) pending.reject(new Error("Discord アダプターは停止しました。"));
     const socket = this.socket;
     this.socket = null;
     try {
@@ -205,11 +205,11 @@ export class DiscordAdapter implements ChannelAdapter {
 
   private assertTokenConfigured(): void {
     if (this.token === "") {
-      throw new UserFacingError("缺少 Discord Bot Token，请在连接设置的 Token 字段填写后重试。");
+      throw new UserFacingError("Discord Bot Token がありません。接続設定の Token フィールドに入力してから再試行してください。");
     }
     if (!DISCORD_TOKEN_PATTERN.test(this.token)) {
       throw new UserFacingError(
-        "Discord Bot Token 格式不正确，请在 Discord Developer Portal → Bot 页面重新复制完整 Token 后填写。",
+        "Discord Bot Token の形式が正しくありません。Discord Developer Portal → Bot ページで完全な Token をコピーし直して入力してください。",
       );
     }
   }
@@ -219,23 +219,23 @@ export class DiscordAdapter implements ChannelAdapter {
     const me = (await this.callRest("GET", "/users/@me")) as DiscordUser | undefined;
     const meId = str(me?.id);
     if (meId === "") {
-      throw new UserFacingError("Discord 未返回机器人身份信息，请检查 Token 后重试。");
+      throw new UserFacingError("Discord が bot の身份情報を返しませんでした。Token を確認して再試行してください。");
     }
     if (meId !== this.ctx.config.botUserId) {
       throw new UserFacingError(
-        `Discord Token 对应的机器人 ID（${meId}）与连接配置中的 ID（${this.ctx.config.botUserId}）不一致，请核对后重新保存连接。`,
+        `Discord Token に対応する bot ID（${meId}）と接続設定の ID（${this.ctx.config.botUserId}）が一致しません。確認して接続を保存し直してください。`,
       );
     }
     const gateway = await this.callRest("GET", "/gateway/bot");
     const url = str(fieldOf(gateway, "url"));
     if (url === "") {
-      throw new UserFacingError("Discord 未返回可用的 Gateway 地址，请稍后重试或检查 Discord 服务状态。");
+      throw new UserFacingError("Discord が利用可能な Gateway アドレスを返しませんでした。しばらくしてから再試行するか Discord のサービス状態を確認してください。");
     }
     await this.connect(url);
   }
 
   private async connect(url: string): Promise<void> {
-    if (this.stopped) throw new Error("Discord 适配器已停止。");
+    if (this.stopped) throw new Error("Discord アダプターは停止しました。");
     const generation = ++this.generation;
     const socket = await this.deps.openSocket(url);
     if (this.stopped || generation !== this.generation) {
@@ -244,7 +244,7 @@ export class DiscordAdapter implements ChannelAdapter {
       } catch {
         // Ignore.
       }
-      throw new Error("Discord 适配器已停止。");
+      throw new Error("Discord アダプターは停止しました。");
     }
     this.socket = socket;
     this.heartbeatAcked = true;
@@ -260,7 +260,7 @@ export class DiscordAdapter implements ChannelAdapter {
       try {
         packet = JSON.parse(data) as GatewayPacket;
       } catch {
-        this.ctx.log("warn", "Discord Gateway 收到无法解析的消息帧，已忽略。");
+        this.ctx.log("warn", "Discord Gateway でパースできないフレームを受信しました。無視します。");
         return;
       }
       if (Number.isSafeInteger(packet.s)) this.seq = packet.s as number;
@@ -326,7 +326,7 @@ export class DiscordAdapter implements ChannelAdapter {
       }
       if (packet.t === "MESSAGE_CREATE") {
         void this.handleMessage(packet.d).catch((error) => {
-          this.ctx.log("error", `Discord 消息处理失败：${describeError(error)}`);
+          this.ctx.log("error", `Discord メッセージ処理に失敗しました：${describeError(error)}`);
         });
       }
       // MESSAGE_UPDATE and other dispatches are intentionally ignored: edits
@@ -350,12 +350,12 @@ export class DiscordAdapter implements ChannelAdapter {
 
     socket.addEventListener("error", (event) => {
       if (this.stopped || generation !== this.generation) return;
-      this.ctx.log("warn", `Discord Gateway 连接错误：${describeError(event?.error)}`);
+      this.ctx.log("warn", `Discord Gateway 接続エラー：${describeError(event?.error)}`);
     });
 
     const timeoutTimer = setTimeout(() => {
       ready.reject(
-        new Error(`Discord Gateway 连接超时（${CONNECT_TIMEOUT_MS / 1000} 秒未收到 READY），请检查网络后重试。`),
+        new Error(`Discord Gateway 接続がタイムアウトしました（${CONNECT_TIMEOUT_MS / 1000} 秒 READY を受信できません）。ネットワークを確認して再試行してください。`),
       );
     }, CONNECT_TIMEOUT_MS);
     try {
@@ -457,7 +457,7 @@ export class DiscordAdapter implements ChannelAdapter {
     try {
       socket.send(JSON.stringify(payload));
     } catch (error) {
-      this.ctx.log("warn", `Discord Gateway 发送失败：${describeError(error)}`);
+      this.ctx.log("warn", `Discord Gateway 送信に失敗しました：${describeError(error)}`);
     }
   }
 
@@ -550,7 +550,7 @@ export class DiscordAdapter implements ChannelAdapter {
     try {
       channel = (await this.callRest("GET", `/channels/${channelId}`)) as DiscordChannel | undefined;
     } catch (error) {
-      this.ctx.log("warn", `Discord 频道信息获取失败：${describeError(error)}`);
+      this.ctx.log("warn", `Discord チャンネル情報の取得に失敗しました：${describeError(error)}`);
       return undefined;
     }
     this.cacheChannel(channel);
@@ -581,7 +581,7 @@ export class DiscordAdapter implements ChannelAdapter {
         { name: threadName(content, botId), auto_archive_duration: 1440 },
       )) as DiscordChannel | undefined;
       const id = str(created?.id);
-      if (id === "") throw new Error("Discord 未返回线程 ID。");
+      if (id === "") throw new Error("Discord がスレッド ID を返しませんでした。");
       this.cacheChannel({
         ...(created as DiscordChannel),
         id,
@@ -590,7 +590,7 @@ export class DiscordAdapter implements ChannelAdapter {
       });
       return id;
     } catch (error) {
-      this.ctx.log("warn", `Discord 创建线程失败，将直接在频道内回复：${describeError(error)}`);
+      this.ctx.log("warn", `Discord スレッドの作成に失敗しました。チャンネル内に直接返信します：${describeError(error)}`);
       return undefined;
     }
   }
@@ -630,7 +630,7 @@ export class DiscordAdapter implements ChannelAdapter {
         await writeFile(target, bytes);
         media.push({ kind, path: target, ...(mime !== "" ? { mime } : {}), name });
       } catch (error) {
-        this.ctx.log("warn", `Discord 附件下载失败（${name}）：${describeError(error)}`);
+        this.ctx.log("warn", `Discord 添付ファイルのダウンロードに失敗しました（${name}）：${describeError(error)}`);
       }
     }
     return media;
@@ -723,16 +723,16 @@ export class DiscordAdapter implements ChannelAdapter {
     try {
       const me = (await this.callRest("GET", "/users/@me")) as DiscordUser | undefined;
       const id = str(me?.id);
-      if (id === "") return { ok: false, detail: "Discord 未返回机器人身份信息。" };
+      if (id === "") return { ok: false, detail: "Discord が bot の身份信息を返しませんでした。" };
       if (id !== this.ctx.config.botUserId) {
         return {
           ok: false,
-          detail: `Token 对应的机器人 ID（${id}）与连接配置（${this.ctx.config.botUserId}）不一致。`,
+          detail: `Token に対応する bot ID（${id}）と接続設定（${this.ctx.config.botUserId}）が一致しません。`,
         };
       }
       await this.callRest("GET", "/gateway/bot");
       const username = str(me?.username);
-      return { ok: true, detail: `Discord 连接正常${username === "" ? "。" : `（@${username}）。`}` };
+      return { ok: true, detail: `Discord 接続は正常です${username === "" ? "。" : `（@${username}）。`}` };
     } catch (error) {
       return {
         ok: false,
@@ -752,7 +752,7 @@ export class DiscordAdapter implements ChannelAdapter {
   private resolveTarget(chatId: string, threadId?: string): string {
     const id = typeof threadId === "string" && threadId !== "" ? threadId : chatId;
     if (typeof id !== "string" || id === "") {
-      throw new UserFacingError("Discord 发送目标缺失，无法发送消息。");
+      throw new UserFacingError("Discord の送信先がないためメッセージを送信できません。");
     }
     return id;
   }
@@ -793,7 +793,7 @@ export class DiscordAdapter implements ChannelAdapter {
   private async loadState(): Promise<void> {
     const loaded = await readJson<DiscordStateFile>(this.statePath, (value) => {
       if (value === null || typeof value !== "object") {
-        throw new Error("状态文件格式不正确");
+        throw new Error("状態ファイルの形式が正しくありません");
       }
       return value as DiscordStateFile;
     });

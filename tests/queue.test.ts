@@ -50,7 +50,7 @@ test("前序失败不阻塞后续", async () => {
   assert.equal(result, "recovered");
 });
 
-test("signal 在排队时即中止", async () => {
+test("signal 在キュー时即中止", async () => {
   const queue = new AgentQueue();
   const gate = Promise.withResolvers<void>();
   const controller = new AbortController();

@@ -1,4 +1,4 @@
-/** bots-plus-outbox 只读侧测试：新条目过滤/watermark/容错降级（P2b 第一步）。 */
+/** bots-plus-outbox 只读侧テスト：新条目过滤/watermark/容错降级（P2b 第一步）。 */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fs from "node:fs/promises";
@@ -90,7 +90,7 @@ test("parseDecisionCommand：card 短码与 daemon requestId（含 omp:permissio
   assert.equal(parseDecisionCommand("批 ab1"), null, "短于 4 位拒收");
   assert.equal(parseDecisionCommand(`批 ${"a".repeat(65)}`), null, "超 64 位拒收");
   assert.equal(parseDecisionCommand("批 card-1 理由"), null, "锚定行尾，理由尾参不再接受");
-  assert.equal(parseDecisionCommand("批准 card-1"), null, "命令词仅 批/拒");
+  assert.equal(parseDecisionCommand("承認 card-1"), null, "命令词仅 批/拒");
   // P1-M1：permission requestId 含冒号（omp:permission:<ns>:<seq>）——通知文案原样回复必须可解析
   assert.deepEqual(parseDecisionCommand("批 omp:permission:ns:42"), { behavior: "allow", ref: "omp:permission:ns:42" }, "冒号形态接受");
   assert.deepEqual(parseDecisionCommand("拒 omp:permission:ns:42"), { behavior: "deny", ref: "omp:permission:ns:42" });

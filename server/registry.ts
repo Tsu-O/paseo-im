@@ -31,10 +31,10 @@ export class Registry {
   async add(connection: Connection): Promise<void> {
     await this.chain.run(async () => {
       if (this.document.connections.length >= maxConnections) {
-        throw new UserFacingError(`最多支持 ${maxConnections} 个连接。`);
+        throw new UserFacingError(`接続は最大 ${maxConnections} 件までです。`);
       }
       if (this.document.connections.some((entry) => entry.id === connection.id)) {
-        throw new UserFacingError("连接已存在。");
+        throw new UserFacingError("接続は既に存在します。");
       }
       this.document.connections.push(connection);
       await atomicWrite(this.path, this.document);
@@ -44,10 +44,10 @@ export class Registry {
   async replace(next: Connection): Promise<Connection> {
     return this.chain.run(() => {
       const index = this.document.connections.findIndex((entry) => entry.id === next.id);
-      if (index < 0) throw new UserFacingError("连接不存在。");
+      if (index < 0) throw new UserFacingError("接続が存在しません。");
       const current = this.document.connections[index]!;
       if (current.revision !== next.revision) {
-        throw new UserFacingError("设置已在其他客户端修改，请刷新后重试。");
+        throw new UserFacingError("設定が他のクライアントで変更されました。再読み込みして再試行してください。");
       }
       const updated = { ...next, revision: next.revision + 1 } as Connection;
       this.document.connections[index] = updated;

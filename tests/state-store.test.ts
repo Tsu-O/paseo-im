@@ -17,7 +17,7 @@ async function withStore(run: (store: StateStore, path: string) => Promise<void>
   }
 }
 
-test("空状态符合 schema 默认值", () => {
+test("空状態符合 schema デフォルト值", () => {
   const state = emptyState();
   assert.deepEqual(state.seenMessageIds, []);
   assert.deepEqual(state.jobs, {});
@@ -131,7 +131,7 @@ test("question 结构与 questionReply 校验", async () => {
     store.updateJob("m1", {
       question: {
         requestId: "r1",
-        fields: [{ header: "选择", text: "用哪个模型？", options: ["A", "B"] }],
+        fields: [{ header: "选择", text: "用哪个モデル？", options: ["A", "B"] }],
         messageId: null,
         notified: false,
         status: "pending",

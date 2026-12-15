@@ -79,7 +79,7 @@ export async function resolveHostClient(
     }
     return { nodeEntry, rootEntry, version: await packageVersion(nodeEntry, "@getpaseo/client") };
   }
-  throw new Error("未找到 Paseo 自带的 @getpaseo/client（插件应运行在 Paseo daemon 内，或 PATH 上应有 paseo）");
+  throw new Error("Paseo 同梱の @getpaseo/client が見つかりません（プラグインは Paseo daemon 内で動かすか、PATH 上に paseo が必要です）");
 }
 
 async function packageVersion(file: string, name: string): Promise<string | null> {
@@ -106,7 +106,7 @@ export async function connectLocalDaemon(home: string): Promise<DaemonConnection
     await readFile(join(home, "paseo.pid"), "utf8"),
   );
   if (!Number.isSafeInteger(lock.pid) || typeof lock.listen !== "string") {
-    throw new Error("等待本地 Paseo daemon 监听信息");
+    throw new Error("ローカル Paseo daemon のリッスン情報を待っています");
   }
   const { nodeEntry, rootEntry, version } = await resolveHostClient(await installAnchors());
   // Runtime paths: the bundler leaves them alone and Node loads the daemon's
@@ -125,7 +125,7 @@ export async function connectLocalDaemon(home: string): Promise<DaemonConnection
         await readFile(join(home, "paseo.pid"), "utf8"),
       );
       if (current.pid !== lock.pid || current.listen !== lock.listen) {
-        throw new Error("本地 daemon 实例已更换");
+        throw new Error("ローカル daemon インスタンスが入れ替わりました");
       }
       try {
         const token = (await readFile(join(home, "local-credential"), "utf8")).trim();
@@ -141,7 +141,7 @@ export async function connectLocalDaemon(home: string): Promise<DaemonConnection
     await client.connect();
   } catch {
     await client.close().catch(() => {});
-    throw new Error("无法连接本地 Paseo daemon");
+    throw new Error("ローカルの Paseo daemon に接続できません");
   }
   return {
     api: apiModule.createPaseoApi(client),

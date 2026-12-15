@@ -38,8 +38,8 @@ export function createRestClient(options: RestClientOptions): RestCall {
           signal: options.signal,
         });
       } catch (error) {
-        if (options.signal?.aborted) throw new Error("Discord 请求已取消（适配器已停止）。");
-        throw new Error(`Discord 网络请求失败（${method} ${path}）：${describeError(error)}`);
+        if (options.signal?.aborted) throw new Error("Discord リクエストはキャンセルされました（アダプター停止済み）。");
+        throw new Error(`Discord へのリクエストに失敗しました（${method} ${path}）：${describeError(error)}`);
       }
 
       if (response.status === 429) {
@@ -50,7 +50,7 @@ export function createRestClient(options: RestClientOptions): RestCall {
           Number.isFinite(retryAfter) && retryAfter > 0 ? Math.ceil(retryAfter * 1000) : 1_000;
         pausedUntil = Date.now() + backoffMs;
         if (attempt >= maxRetries) {
-          throw new DiscordRestError(429, undefined, "请求过于频繁（429），已达重试上限。");
+          throw new DiscordRestError(429, undefined, "リクエストが多すぎます（429）。リトライ上限に達しました。");
         }
         continue;
       }

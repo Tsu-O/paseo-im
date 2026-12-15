@@ -16,7 +16,7 @@ export interface PrepareResult {
 /** bots-contract/v1 target 注册表快照（无契约 = 空数组）。 */
 export type ContractTargets = readonly PaseoImTargetEntry[];
 
-/** 统一去向解析：显式会话绑定 > 连接默认去向 > 契约注册表回退。
+/** 统一去向解析：显式会话绑定 > 接続デフォルト宛先 > 契约注册表回退。
  * 契约条目等效 {kind:'agent', agentId} target（不新增 target kind）；sharedHistory
  * 取 true：bots+ 主聊天按约定允许多个 IM 会话汇入同一 agent，不开共享会命中
  * 「已绑定其他 IM 会话」防护。返回 null 表示无任何去向（契约回退也不可用）。 */
@@ -59,7 +59,7 @@ export class Router {
     const explicit =
       (config.bindings as Record<string, Target | null>)[conversationKey] ?? config.target;
     if (target && !explicit) {
-      this.log("info", `[bots-contract] 会话 ${conversationKey} 无显式去向，按契约路由到 agent ${target.kind === "agent" ? target.agentId : "未知"}。`);
+      this.log("info", `[bots-contract] 会話 ${conversationKey} に明示的な宛先がないため、contract に従って agent ${target.kind === "agent" ? target.agentId : "不明"} にルーティングしました。`);
     }
     return target;
   }
@@ -73,7 +73,7 @@ export class Router {
     const api = await this.api();
     const target = this.targetFor(config, conversationKey);
     if (!target) {
-      throw new UserFacingError("尚未配置消息去向：请在 Paseo → IM 中为该会话选择聊天或工作区。");
+      throw new UserFacingError("メッセージの宛先が未設定です：Paseo → IM でこの会話のチャットまたはワークスペースを選択してください。");
     }
 
     const known = state.get().conversations[conversationKey]?.agentId ?? null;
@@ -98,13 +98,13 @@ export class Router {
         );
         if (reused) {
           throw new UserFacingError(
-            "该 Paseo 聊天已绑定其他 IM 会话。如需共享历史请在路由设置中显式开启，或另选聊天。",
+            "この Paseo チャットは既に別の IM 会話に紐付いています。履歴を共有する場合はルーティング設定で明示的に有効化するか、別のチャットを選んでください。",
           );
         }
       }
       const snapshot = await refreshLinkedAgent(api.agents.ref(target.agentId));
       if (!snapshot || snapshot.agent.archivedAt || snapshot.agent.status === "closed") {
-        throw new UserFacingError("所选的 Paseo 聊天当前不可用（可能已归档）。");
+        throw new UserFacingError("選択した Paseo チャットは現在利用できません（アーカイブ済みの可能性があります）。");
       }
       await state.mutate((draft) => {
         draft.conversations[conversationKey] = {
@@ -120,7 +120,7 @@ export class Router {
     const workspace = api.workspaces.ref(target.workspaceId);
     const source = await workspace.refresh();
     if (!source || source.archivingAt) {
-      throw new UserFacingError("所选工作区不可用（可能已归档）。");
+      throw new UserFacingError("選択したワークスペースは利用できません（アーカイブ済みの可能性があります）。");
     }
     const profile = target.profile;
     const buildPayload = (idempotencyKey: string) => ({
@@ -143,16 +143,16 @@ export class Router {
     let agent = await workspace.agents.create(buildPayload(`im-agent-${config.id}-${conversationKey}${recreateSuffix}`));
     let created = await agent.refresh().catch(() => null);
     if (!isAlive(created)) {
-      this.log("warn", `幂等创建返回了不可用实例（${agent.id.slice(0, 8)}，status=${created?.agent?.status ?? "null"}），换随机键重建`);
+      this.log("warn", `冪等作成が利用不能なインスタンスを返しました（${agent.id.slice(0, 8)}，status=${created?.agent?.status ?? "null"}）。ランダムキーで再作成します`);
       const retry = await workspace.agents.create(buildPayload(`im-agent-${config.id}-${conversationKey}-g${Date.now().toString(36)}`));
       created = await retry.refresh().catch(() => null);
       if (!isAlive(created)) {
-        throw new UserFacingError("无法在该工作区创建新的 IM 会话聊天（重复返回已归档实例），请检查工作区后重试。");
+        throw new UserFacingError("このワークスペースに新しい IM 会話チャットを作成できません（アーカイブ済みインスタンスが繰り返し返されます）。ワークスペースを確認して再試行してください。");
       }
       agent = retry;
     }
     const aliveId = agent.id;
-    this.log("info", `会话 agent 就绪：${aliveId.slice(0, 8)} (conv=${conversationKey.slice(0, 40)})`);
+    this.log("info", `会話 agent 準備完了：${aliveId.slice(0, 8)} (conv=${conversationKey.slice(0, 40)})`);
     await state.mutate((draft) => {
       draft.conversations[conversationKey] = {
         title: title || null,
@@ -165,8 +165,8 @@ export class Router {
   }
 }
 
-/** 改连接去向时迁移「跟随旧 agent」的会话绑定：agent→agent 整体改绑新 agent，
- * agent→workspace 解除绑定（会话回归默认去向重新派发）。不迁移手动绑到其他
+/** 改接続去向时迁移「跟随旧 agent」的会话绑定：agent→agent 整体改绑新 agent，
+ * agent→workspace 解除绑定（会话回归デフォルト宛先重新派发）。不迁移手动绑到其他
  * agent 的会话——那些是用户显式的细粒度路由。 */
 export function migrateConversationTargets(
   conversations: Record<string, { agentId: string | null }>,
@@ -189,7 +189,7 @@ export function migrateBindingTargets(
   const migrated: Record<string, Target> = {};
   for (const [key, binding] of Object.entries(bindings)) {
     if (binding?.kind === "agent" && binding.agentId === fromAgentId) {
-      // 改到 workspace 时解除旧 agent 绑定，让该会话回归默认去向。
+      // 改到 workspace 时解除旧 agent 绑定，让该会话回归デフォルト宛先。
       if (nextAgentId === null) continue;
       migrated[key] = { ...binding, agentId: nextAgentId };
       continue;

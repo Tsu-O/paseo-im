@@ -11,7 +11,7 @@ function telegramConnection(id: string, revision = 0): Connection {
   return connectionSchema.parse({
     id,
     channel: "telegram",
-    name: "测试机器人",
+    name: "テスト机器人",
     enabled: false,
     target: null,
     policy: emptyPolicy(),
@@ -46,7 +46,7 @@ test("add 与 list 往返持久化", async () => {
   });
 });
 
-test("replace 乐观锁：revision 冲突拒绝", async () => {
+test("replace 乐观锁：revision 冲突拒否", async () => {
   await withRegistry(async (registry) => {
     await registry.add(telegramConnection(uuid(1), 0));
     const stale = telegramConnection(uuid(1), 0);
@@ -54,13 +54,13 @@ test("replace 乐观锁：revision 冲突拒绝", async () => {
     assert.equal(fresh.revision, 1);
     await assert.rejects(
       () => registry.replace({ ...stale, name: "旧 revision" }),
-      (error) => error instanceof UserFacingError && /已在其他客户端修改/.test(error.message),
+      (error) => error instanceof UserFacingError && /他のクライアントで変更/.test(error.message),
     );
     assert.equal(registry.get(uuid(1))?.name, "新名字");
   });
 });
 
-test("remove 删除并持久化", async () => {
+test("remove 削除并持久化", async () => {
   await withRegistry(async (registry, path) => {
     await registry.add(telegramConnection(uuid(1)));
     await registry.add(telegramConnection(uuid(2)));

@@ -65,7 +65,7 @@ function makeAdapter(
   };
   if (edits) {
     adapter.editMessage = async (messageId: string, chatId: string, text: string): Promise<void> => {
-      if (failEdit) throw new Error("edit 失败（测试注入）");
+      if (failEdit) throw new Error("edit 失败（テスト注入）");
       edits.push({ messageId, chatId, text });
     };
   }
@@ -121,14 +121,14 @@ let nextWaitResult: () => unknown = () => ({
   status: "idle",
   final: null,
   error: null,
-  lastMessage: "模型回答",
+  lastMessage: "モデル回答",
 });
 
 function connection(target: Target | null): Connection {
   return connectionSchema.parse({
     id: CONNECTION_ID,
     channel: "telegram",
-    name: "测试",
+    name: "テスト",
     enabled: true,
     target,
     policy: emptyPolicy(),
@@ -215,7 +215,7 @@ test("私聊消息全链路：派发→等待→分段回复", async () => {
   assert.equal(h.agentCalls.send.length, 1);
   assert.ok(h.agentCalls.send[0]!.text.includes("帮我看看构建日志"));
   assert.ok(
-    h.sent.some((out) => out.text === "模型回答"),
+    h.sent.some((out) => out.text === "モデル回答"),
     `sent=${JSON.stringify(h.sent.map((out) => out.text))} logs=${JSON.stringify(h.logs)} job=${JSON.stringify(h.state.job("m1"))}`,
   );
   const job = h.state.job("m1");
@@ -251,7 +251,7 @@ test("未配置去向提示可读错误", async () => {
   await h.bridge.handle(dmMessage());
   await h.queue.idle();
   assert.ok(
-    h.sent.some((out) => out.text.includes("尚未配置消息去向")),
+    h.sent.some((out) => out.text.includes("メッセージの宛先が未設定です")),
     `sent=${JSON.stringify(h.sent.map((out) => out.text))} logs=${JSON.stringify(h.logs)}`,
   );
   const job = h.state.job("m1");
@@ -291,7 +291,7 @@ test(
   // waitForTask polls at 1s between async-question rounds; two rounds run.
   const pending = h.queue.idle();
   await pending;
-  const questionMessage = h.sent.find((out) => out.text.includes("需要澄清"));
+  const questionMessage = h.sent.find((out) => out.text.includes("確認が必要です"));
   assert.ok(questionMessage, "应向 IM 通知问题");
   assert.equal(questionMessage?.messageId, "out-1");
 
@@ -315,12 +315,12 @@ test(
   const sourceJob = h.state.job("m1");
   assert.equal(sourceJob?.delivery, "done");
   pendingPermission = () => null;
-  nextWaitResult = () => ({ status: "idle", final: null, error: null, lastMessage: "模型回答" });
+  nextWaitResult = () => ({ status: "idle", final: null, error: null, lastMessage: "モデル回答" });
   h.deferred.stop();
   },
 );
 
-test("等待超时进入补发登记", async (t) => {
+test("等待タイムアウト进入补发登记", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   nextWaitResult = () => Promise.withResolvers<unknown>().promise;
   const h = await harness({});
@@ -334,8 +334,8 @@ test("等待超时进入补发登记", async (t) => {
   const job = h.state.job("m1");
   assert.ok(job?.deadlineAt, "应登记补发时限");
   assert.equal(h.deferred.count(), 1);
-  assert.ok(h.sent.some((out) => out.text.includes("等待模型回复超时")));
-  nextWaitResult = () => ({ status: "idle", final: null, error: null, lastMessage: "模型回答" });
+  assert.ok(h.sent.some((out) => out.text.includes("モデルの応答待ちがタイムアウトしました")));
+  nextWaitResult = () => ({ status: "idle", final: null, error: null, lastMessage: "モデル回答" });
   h.deferred.stop();
 });
 
@@ -368,7 +368,7 @@ test(
     const h = await harness({ timelineEntries, noReceipt: true });
     await h.bridge.handle(dmMessage());
     await h.queue.idle();
-    const questionMessage = h.sent.find((out) => out.text.includes("需要澄清"));
+    const questionMessage = h.sent.find((out) => out.text.includes("確認が必要です"));
     assert.ok(questionMessage, "应向 IM 通知问题");
     assert.equal(questionMessage?.messageId, undefined, "该渠道无平台回执 id");
 
@@ -386,14 +386,14 @@ test(
     assert.equal(respond?.requestId, "req-1");
     assert.deepEqual(respond?.response?.updatedInput?.answers, { 选择: "方案 A" });
     pendingPermission = () => null;
-    nextWaitResult = () => ({ status: "idle", final: null, error: null, lastMessage: "模型回答" });
+    nextWaitResult = () => ({ status: "idle", final: null, error: null, lastMessage: "モデル回答" });
     h.deferred.stop();
   },
 );
 
 test("异步提问兜底：多于一个未答问题时不猜，按新任务处理", async () => {
   const h = await harness({});
-  // 直接放置两个未答问题 job，破坏“同连接唯一未答问题”前置条件。
+  // 直接放置两个未答问题 job，破坏“同接続唯一未答问题”前置条件。
   h.state.ensureJob("q-job-1", {
     messageId: "q-job-1",
     conversationKey: "dm:100",
@@ -469,7 +469,7 @@ async function seedOutboxFile(entries: Array<Record<string, unknown>>): Promise<
   return home;
 }
 
-/** pollOutbox 经 readNewEntries/readWatermark 走默认 PASEO_HOME：测试窗口内指向临时目录，结束后还原。 */
+/** pollOutbox 经 readNewEntries/readWatermark 走デフォルト PASEO_HOME：テスト窗口内指向临时目录，结束后还原。 */
 async function withOutboxHome<T>(home: string, run: () => Promise<T>): Promise<T> {
   const prev = process.env.PASEO_HOME;
   process.env.PASEO_HOME = home;
@@ -491,14 +491,14 @@ test("pollOutbox：decision-receipt 命中 ref→messageId 编辑原审批通知
   const h = await harness({ editable: true });
   const home = await seedOutboxFile([
     outboxEntry(1),
-    outboxEntry(2, { kind: "decision-receipt", ref: "card-1", title: "批准 card-1（已执行）" }),
+    outboxEntry(2, { kind: "decision-receipt", ref: "card-1", title: "承認 card-1（已执行）" }),
   ]);
   await withOutboxHome(home, async () => {
     await pairOwner(h);
     await h.bridge.pollOutbox();
   });
-  assert.deepEqual(h.sent.map((out) => out.text), ["[bots+] 审批等待：Probe · 审批：memory-write · ref card-1"], "回执不得发新消息");
-  assert.deepEqual(h.edits, [{ messageId: "out-1", chatId: "chat-1", text: "[bots+] ✅ 批准 card-1（已执行）" }]);
+  assert.deepEqual(h.sent.map((out) => out.text), ["[bots+] 承認待ち：Probe · 审批：memory-write · ref card-1"], "回执不得发新消息");
+  assert.deepEqual(h.edits, [{ messageId: "out-1", chatId: "chat-1", text: "[bots+] ✅ 承認 card-1（已执行）" }]);
   assert.equal(await readWatermark(home), 2, "回执消费后 watermark 推进");
   await rm(home, { recursive: true, force: true });
   h.deferred.stop();
@@ -508,15 +508,15 @@ test("pollOutbox：adapter 无编辑面 → 回执回退发新消息（现行为
   const h = await harness({});
   const home = await seedOutboxFile([
     outboxEntry(1),
-    outboxEntry(2, { kind: "decision-receipt", ref: "card-1", title: "批准 card-1（已执行）" }),
+    outboxEntry(2, { kind: "decision-receipt", ref: "card-1", title: "承認 card-1（已执行）" }),
   ]);
   await withOutboxHome(home, async () => {
     await pairOwner(h);
     await h.bridge.pollOutbox();
   });
   assert.deepEqual(h.sent.map((out) => out.text), [
-    "[bots+] 审批等待：Probe · 审批：memory-write · ref card-1",
-    "[bots+] 批准 card-1（已执行）",
+    "[bots+] 承認待ち：Probe · 审批：memory-write · ref card-1",
+    "[bots+] 承認 card-1（已执行）",
   ]);
   assert.deepEqual(h.edits, []);
   assert.equal(await readWatermark(home), 2);
@@ -528,13 +528,13 @@ test("pollOutbox：ref 无 map 命中（重启场景）或编辑失败 → 回�
   // 场景 A：可编辑 adapter，但 map 无 ref（approval-notify 未经过本进程投递）。
   const a = await harness({ editable: true });
   const homeA = await seedOutboxFile([
-    outboxEntry(1, { kind: "decision-receipt", ref: "card-1", title: "拒绝 card-1（已执行）" }),
+    outboxEntry(1, { kind: "decision-receipt", ref: "card-1", title: "拒否 card-1（已执行）" }),
   ]);
   await withOutboxHome(homeA, async () => {
     await pairOwner(a);
     await a.bridge.pollOutbox();
   });
-  assert.deepEqual(a.sent.map((out) => out.text), ["[bots+] 拒绝 card-1（已执行）"], "无 map 命中回退发新消息");
+  assert.deepEqual(a.sent.map((out) => out.text), ["[bots+] 拒否 card-1（已执行）"], "无 map 命中回退发新消息");
   assert.deepEqual(a.edits, []);
   assert.equal(await readWatermark(homeA), 1);
   await rm(homeA, { recursive: true, force: true });
@@ -544,18 +544,18 @@ test("pollOutbox：ref 无 map 命中（重启场景）或编辑失败 → 回�
   const b = await harness({ editable: true, failEdit: true });
   const homeB = await seedOutboxFile([
     outboxEntry(1),
-    outboxEntry(2, { kind: "decision-receipt", ref: "card-1", title: "批准 card-1（已执行）" }),
+    outboxEntry(2, { kind: "decision-receipt", ref: "card-1", title: "承認 card-1（已执行）" }),
   ]);
   await withOutboxHome(homeB, async () => {
     await pairOwner(b);
     await b.bridge.pollOutbox();
   });
   assert.deepEqual(b.sent.map((out) => out.text), [
-    "[bots+] 审批等待：Probe · 审批：memory-write · ref card-1",
-    "[bots+] 批准 card-1（已执行）",
+    "[bots+] 承認待ち：Probe · 审批：memory-write · ref card-1",
+    "[bots+] 承認 card-1（已执行）",
   ]);
   assert.deepEqual(b.edits, []);
-  assert.ok(b.logs.some((line) => line.includes("回执编辑失败")), `应记录编辑失败降级：${JSON.stringify(b.logs)}`);
+  assert.ok(b.logs.some((line) => line.includes("受領編集に失敗")), `应记录编辑失败降级：${JSON.stringify(b.logs)}`);
   assert.equal(await readWatermark(homeB), 2);
   await rm(homeB, { recursive: true, force: true });
   b.deferred.stop();
@@ -565,7 +565,7 @@ test("pollOutbox：permission-notify 投递短 TTL 审批文案并登记 ref→m
   const h = await harness({ editable: true });
   const home = await seedOutboxFile([
     outboxEntry(1, { kind: "permission-notify", ref: "perm-req-1", title: "Allow tool: Bash", agentId: "agent-1" }),
-    outboxEntry(2, { kind: "decision-receipt", ref: "perm-req-1", title: "批准 perm-req-1（已执行）" }),
+    outboxEntry(2, { kind: "decision-receipt", ref: "perm-req-1", title: "承認 perm-req-1（已执行）" }),
   ]);
   await withOutboxHome(home, async () => {
     await pairOwner(h);
@@ -573,10 +573,10 @@ test("pollOutbox：permission-notify 投递短 TTL 审批文案并登记 ref→m
   });
   assert.deepEqual(
     h.sent.map((out) => out.text),
-    ["[bots+] 审批等待：Probe · Allow tool: Bash · 5分钟内回复 批 perm-req-1 或 拒 perm-req-1"],
+    ["[bots+] 承認待ち：Probe · Allow tool: Bash · 5分以内に 批 perm-req-1 または 拒 perm-req-1 と返信してください"],
     "回执不得发新消息（permission ref 同走编辑联动）",
   );
-  assert.deepEqual(h.edits, [{ messageId: "out-1", chatId: "chat-1", text: "[bots+] ✅ 批准 perm-req-1（已执行）" }]);
+  assert.deepEqual(h.edits, [{ messageId: "out-1", chatId: "chat-1", text: "[bots+] ✅ 承認 perm-req-1（已执行）" }]);
   assert.equal(await readWatermark(home), 2);
   await rm(home, { recursive: true, force: true });
   h.deferred.stop();
@@ -598,7 +598,7 @@ test("owner 私聊审批命令（requestId 形态）：写 decisions 回执不�
     assert.equal(doc.decisions[0]!.channelUser.length, 16);
   });
   assert.equal(h.agentCalls.send.length, 0, "审批命令不得派发 agent");
-  assert.deepEqual(h.sent.map((out) => out.text), ["已记录：批准 perm-req-1（bots+ 将在下一轮询执行）"]);
+  assert.deepEqual(h.sent.map((out) => out.text), ["記録しました：承認 perm-req-1（bots+ が次のポーリングで実行します）"]);
   await h.bridge.handle(dmMessage({ messageId: "perm-cmd-2", text: "批 perm-req-1" }));
   await h.queue.idle();
   assert.equal(h.agentCalls.send.length, 1, "非 owner 同形文本走正常流程派发");
@@ -621,20 +621,20 @@ test("owner 私聊审批命令（omp:permission 冒号形态）：parse→decisi
     assert.equal(doc.decisions[0]!.channel, "telegram");
   });
   assert.equal(h.agentCalls.send.length, 0, "审批命令不得派发 agent");
-  assert.deepEqual(h.sent.map((out) => out.text), ["已记录：批准 omp:permission:ns:42（bots+ 将在下一轮询执行）"]);
+  assert.deepEqual(h.sent.map((out) => out.text), ["記録しました：承認 omp:permission:ns:42（bots+ が次のポーリングで実行します）"]);
   await rm(home, { recursive: true, force: true });
   h.deferred.stop();
 });
 
-// ── P2c：owner 配对命令拦截（「配对 <64hex>」dm） ──
+// ── P2c：owner ペアリング命令拦截（「ペアリング <64hex>」dm） ──
 
-test("配对命令命中：写 ownerPairing + 回执，不派发 agent", async () => {
+test("ペアリング命令命中：写 ownerPairing + 回执，不派发 agent", async () => {
   const book = new OwnerPairingBook();
   const h = await harness({ pairingBook: book });
   const { attemptId, code } = book.start(CONNECTION_ID);
-  await h.bridge.handle(dmMessage({ text: `配对 ${code}` }));
-  assert.equal(h.agentCalls.send.length, 0, "配对命令不得派发 agent");
-  assert.deepEqual(h.sent.map((out) => out.text), ["配对成功 ✅ 本渠道已绑定为 owner 通道"]);
+  await h.bridge.handle(dmMessage({ text: `ペアリング ${code}` }));
+  assert.equal(h.agentCalls.send.length, 0, "ペアリング命令不得派发 agent");
+  assert.deepEqual(h.sent.map((out) => out.text), ["ペアリング成功 ✅ このチャンネルは owner チャンネルとして紐付けられました"]);
   const pairing = h.state.get().ownerPairing;
   assert.equal(pairing?.ownerId, "user-1");
   assert.equal(pairing?.ownerChatId, "100");
@@ -643,25 +643,25 @@ test("配对命令命中：写 ownerPairing + 回执，不派发 agent", async (
   h.deferred.stop();
 });
 
-test("配对命令错码：回执无效，不写不消费账本；随后正确码仍可配对", async () => {
+test("ペアリング命令错码：回执无效，不写不消费账本；随后正确码仍可ペアリング", async () => {
   const book = new OwnerPairingBook();
   const h = await harness({ pairingBook: book });
   const { attemptId, code } = book.start(CONNECTION_ID);
-  await h.bridge.handle(dmMessage({ text: `配对 ${"ab".repeat(32)}` }));
-  assert.deepEqual(h.sent.map((out) => out.text), ["配对码无效或已过期"]);
+  await h.bridge.handle(dmMessage({ text: `ペアリング ${"ab".repeat(32)}` }));
+  assert.deepEqual(h.sent.map((out) => out.text), ["ペアリングコードが無効か期限切れです"]);
   assert.equal(h.state.get().ownerPairing, null);
   assert.equal(h.agentCalls.send.length, 0, "错码不得派发 agent");
   assert.deepEqual(book.poll(attemptId, h.state.get().ownerPairing), { status: "pending" }, "错码不得消费账本");
-  await h.bridge.handle(dmMessage({ text: `配对 ${code}` }));
-  assert.deepEqual(h.sent.map((out) => out.text), ["配对码无效或已过期", "配对成功 ✅ 本渠道已绑定为 owner 通道"]);
+  await h.bridge.handle(dmMessage({ text: `ペアリング ${code}` }));
+  assert.deepEqual(h.sent.map((out) => out.text), ["ペアリングコードが無効か期限切れです", "ペアリング成功 ✅ このチャンネルは owner チャンネルとして紐付けられました"]);
   h.deferred.stop();
 });
 
-test("无 pending 配对：同形文本不拦不回显，走正常流程派发", async () => {
+test("无 pending ペアリング：同形文本不拦不回显，走正常流程派发", async () => {
   const h = await harness({ pairingBook: new OwnerPairingBook() });
-  await h.bridge.handle(dmMessage({ text: `配对 ${"cd".repeat(32)}` }));
+  await h.bridge.handle(dmMessage({ text: `ペアリング ${"cd".repeat(32)}` }));
   await h.queue.idle();
-  assert.deepEqual(h.sent.map((out) => out.text), ["模型回答"], "静默：无配对回执，正常答复");
+  assert.deepEqual(h.sent.map((out) => out.text), ["モデル回答"], "静默：无ペアリング回执，正常答复");
   assert.equal(h.agentCalls.send.length, 1, "走正常流程派发");
   assert.ok(h.agentCalls.send[0]!.text.includes("cd".repeat(32)));
   const job = h.state.job("m1");

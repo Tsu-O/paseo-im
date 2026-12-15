@@ -15,7 +15,7 @@ const message = (overrides: { kind?: "dm" | "group"; senderId?: string; mention?
 
 const policy = (overrides: Partial<Policy>): Policy => ({ ...emptyPolicy(), ...overrides });
 
-test("私聊：operators 模式仅放行名单", () => {
+test("私聊：operators モード仅放行名单", () => {
   const p = policy({ directMessages: "operators", operators: ["user-1"] });
   assert.ok(isAuthorized({ message: message({}) as never, policy: p, isAdmin: false }));
   assert.ok(!isAuthorized({ message: message({ senderId: "user-2" }) as never, policy: p, isAdmin: false }));
@@ -26,26 +26,26 @@ test("私聊：everyone 放行所有", () => {
   assert.ok(isAuthorized({ message: message({ senderId: "anyone" }) as never, policy: p, isAdmin: false }));
 });
 
-test("群聊：mentions 触发模式要求 @ 或回复", () => {
+test("群聊：mentions 触发モード要求 @ 或回复", () => {
   const p = policy({ invocation: "mentions", groupUsers: "everyone" });
   assert.ok(isAuthorized({ message: message({ kind: "group", mention: true }) as never, policy: p, isAdmin: false }));
   assert.ok(isAuthorized({ message: message({ kind: "group", replyToBot: true }) as never, policy: p, isAdmin: false }));
   assert.ok(!isAuthorized({ message: message({ kind: "group" }) as never, policy: p, isAdmin: false }));
 });
 
-test("群聊：all 触发模式不要求 @", () => {
+test("群聊：all 触发モード不要求 @", () => {
   const p = policy({ invocation: "all", groupUsers: "everyone" });
   assert.ok(isAuthorized({ message: message({ kind: "group" }) as never, policy: p, isAdmin: false }));
 });
 
-test("群聊：admins 模式校验管理员", () => {
+test("群聊：admins モード校验管理员", () => {
   const p = policy({ groupUsers: "admins" });
   assert.ok(isAuthorized({ message: message({ kind: "group", mention: true }) as never, policy: p, isAdmin: true }));
   assert.ok(!isAuthorized({ message: message({ kind: "group", mention: true }) as never, policy: p, isAdmin: false }));
   assert.ok(isAuthorized({ message: message({ kind: "group", mention: true, senderId: "boss" }) as never, policy: policy({ groupUsers: "admins", operators: ["boss"] }), isAdmin: false }));
 });
 
-test("群聊：operators 模式仅名单", () => {
+test("群聊：operators モード仅名单", () => {
   const p = policy({ groupUsers: "operators", operators: ["a", "b"] });
   assert.ok(isAuthorized({ message: message({ kind: "group", mention: true, senderId: "a" }) as never, policy: p, isAdmin: false }));
   assert.ok(!isAuthorized({ message: message({ kind: "group", mention: true, senderId: "c" }) as never, policy: p, isAdmin: false }));

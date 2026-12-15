@@ -494,7 +494,7 @@ test("configure：必填校验、trim 与机密拆分", () => {
   const fields = definition.configure({ botToken: " xoxb-abc ", appToken: "xapp-xyz " });
   assert.deepEqual(fields.secrets, { botToken: "xoxb-abc", appToken: "xapp-xyz" });
   assert.deepEqual(fields.config, {});
-  assert.throws(() => definition.configure({ botToken: "xoxb-abc" }), /缺少必填字段/);
+  assert.throws(() => definition.configure({ botToken: "xoxb-abc" }), /必須フィールドが未入力です/);
   assert.throws(() => definition.configure({ botToken: "oops", appToken: "xapp-xyz" }), /xoxb-/);
   assert.throws(() => definition.configure({ botToken: "xoxb-abc", appToken: "xoxb-wrong" }), /xapp-/);
 });

@@ -10,7 +10,7 @@ export class AgentQueue {
     signal?: AbortSignal,
   ): Promise<T> {
     if (signal?.aborted) {
-      return Promise.reject(signal.reason instanceof Error ? signal.reason : new Error("已中止"));
+      return Promise.reject(signal.reason instanceof Error ? signal.reason : new Error("中止"));
     }
     const previous = this.tails.get(key) ?? Promise.resolve();
     const gate = Promise.withResolvers<void>();
@@ -24,7 +24,7 @@ export class AgentQueue {
       gate.resolve();
     };
     const { promise: result, resolve, reject } = Promise.withResolvers<T>();
-    const abortReason = () => (signal!.reason instanceof Error ? signal!.reason : new Error("已中止"));
+    const abortReason = () => (signal!.reason instanceof Error ? signal!.reason : new Error("中止"));
     if (signal) {
       signal.addEventListener(
         "abort",
@@ -36,7 +36,7 @@ export class AgentQueue {
       );
     }
     const tail = previous.then(() => {
-      if (child.signal.aborted) throw child.signal.reason instanceof Error ? child.signal.reason : new Error("已中止");
+      if (child.signal.aborted) throw child.signal.reason instanceof Error ? child.signal.reason : new Error("中止");
       return operation(child.signal);
     });
     tail.then(resolve, reject);

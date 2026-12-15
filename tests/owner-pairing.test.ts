@@ -41,14 +41,14 @@ test("start：64hex 码 + sha256 摘要 + 5min TTL；重发码作废旧账本", 
   assert.ok(second.attemptId !== first.attemptId);
 });
 
-test("TTL 过期：verify 与 poll 均拒绝并清账本", () => {
+test("TTL 过期：verify 与 poll 均拒否并清账本", () => {
   const book = new OwnerPairingBook();
   const { attemptId, code } = book.start(CONNECTION_ID, NOW);
   const after = NOW + ownerPairingTtlMs + 1;
   assert.equal(
     book.verify({ connectionId: CONNECTION_ID, senderId: "u", chatId: "c", code, now: after }).outcome,
     "rejected",
-    "过期码拒绝",
+    "过期码拒否",
   );
   assert.equal(book.attempt(attemptId), undefined, "过期清账本");
   const { attemptId: id2 } = book.start(CONNECTION_ID, NOW);
@@ -74,7 +74,7 @@ test("命中：applyOwnerPairing 写 ownerPairing（10y 绑定），poll ok 消�
   }
 });
 
-test("错码拒绝不写；无 pending 配对静默 ignored；先绑优先不得改绑", async () => {
+test("错码拒否不写；无 pending ペアリング静默 ignored；先绑优先不得改绑", async () => {
   const { state, cleanup } = await stateStore();
   try {
     const book = new OwnerPairingBook();
@@ -107,12 +107,12 @@ test("错码拒绝不写；无 pending 配对静默 ignored；先绑优先不得
   }
 });
 
-test("parsePairingCommand：仅接受「配对 <64小写hex>」形态", () => {
+test("parsePairingCommand：仅接受「ペアリング <64小写hex>」形态", () => {
   const code = "ab".repeat(32);
-  assert.equal(parsePairingCommand(`配对 ${code}`), code);
-  assert.equal(parsePairingCommand(`配对   ${code}`), code, "多空格容忍（\\s+）");
-  assert.equal(parsePairingCommand(`配对 ${"AB".repeat(32)}`), null, "大写不匹配");
-  assert.equal(parsePairingCommand(`配对 ${"ab".repeat(31)}`), null, "长度不足");
-  assert.equal(parsePairingCommand(`请配对 ${code}`), null, "前缀不匹配");
-  assert.equal(parsePairingCommand(`配对 ${code} 谢谢`), null, "尾缀不匹配");
+  assert.equal(parsePairingCommand(`ペアリング ${code}`), code);
+  assert.equal(parsePairingCommand(`ペアリング   ${code}`), code, "多空格容忍（\\s+）");
+  assert.equal(parsePairingCommand(`ペアリング ${"AB".repeat(32)}`), null, "大写不匹配");
+  assert.equal(parsePairingCommand(`ペアリング ${"ab".repeat(31)}`), null, "长度不足");
+  assert.equal(parsePairingCommand(`请ペアリング ${code}`), null, "前缀不匹配");
+  assert.equal(parsePairingCommand(`ペアリング ${code} 谢谢`), null, "尾缀不匹配");
 });

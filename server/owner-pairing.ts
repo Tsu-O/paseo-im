@@ -1,20 +1,20 @@
-/** owner 配对（bots+ owner 通道绑定）：im.pairing.start 发码 → 用户在渠道 dm 里发
- * 「配对 <64hex>」→ bridge 拦截裁决 → state.ownerPairing 落盘 → im.pairing.poll 确认。
- * 防线：配对码（明文）只由本机 UI 经 start RPC 获得，state.json 只落 sha256 摘要
- * （nonce hash）；dm 里任何人可发命令，但码不匹配一律拒绝。账本仅进程内存，
- * 5min TTL——重启丢账本=未配对码自然失效，无持久化副作用。 */
+/** owner ペアリング（bots+ owner 通道绑定）：im.pairing.start 发码 → 用户在渠道 dm 里发
+ * 「ペアリング <64hex>」→ bridge 拦截裁决 → state.ownerPairing 落盘 → im.pairing.poll 确认。
+ * 防线：ペアリング码（明文）只由本机 UI 经 start RPC 获得，state.json 只落 sha256 摘要
+ * （nonce hash）；dm 里任何人可发命令，但码不匹配一律拒否。账本仅进程内存，
+ * 5min TTL——重启丢账本=未ペアリング码自然失效，无持久化副作用。 */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { ConnectionState, StateStore } from "./state-store.ts";
 
-/** 配对码有效期（start → 用户发命令的窗口）。 */
+/** ペアリング码有效期（start → 用户发命令的窗口）。 */
 export const ownerPairingTtlMs = 5 * 60_000;
-/** 配对绑定是长期身份（owner 通道），10 年=随连接生命周期而非短期凭据。 */
+/** ペアリング绑定是长期身份（owner 通道），10 年=随接続生命周期而非短期凭据。 */
 export const ownerPairingBindingTtlMs = 10 * 365 * 24 * 60 * 60 * 1000;
 
 export interface OwnerPairingAttempt {
   attemptId: string;
   connectionId: string;
-  /** sha256(配对码) hex——明文码不落任何存储。 */
+  /** sha256(ペアリング码) hex——明文码不落任何存储。 */
   nonceHash: string;
   expiresAt: number;
 }
@@ -30,8 +30,8 @@ export type OwnerPairingPoll =
   | { status: "pending" }
   | { status: "ok"; ownerId: string };
 
-/** owner 配对码账本：start 发码、verify 拦截裁决、poll 确认三面共用；
- * 同连接仅保留最新待验配对（重发码作废旧码）。 */
+/** owner ペアリング码账本：start 发码、verify 拦截裁决、poll 确认三面共用；
+ * 同接続仅保留最新待验ペアリング（重发码作废旧码）。 */
 export class OwnerPairingBook {
   private readonly attempts = new Map<string, OwnerPairingAttempt>();
 
@@ -54,7 +54,7 @@ export class OwnerPairingBook {
     return this.attempts.get(attemptId);
   }
 
-  /** 拦截裁决：无 pending 配对=ignored（不拦，走正常流程）；错码/过期/改绑=rejected；
+  /** 拦截裁决：无 pending ペアリング=ignored（不拦，走正常流程）；错码/过期/改绑=rejected；
    * 命中=paired（调用方负责写 ownerPairing）。先绑优先：同码后到者不得改绑他人通道。 */
   verify(input: {
     connectionId: string;
@@ -92,7 +92,7 @@ export class OwnerPairingBook {
   }
 
   /** UI 确认轮询：绑定落盘（hash=本 attempt 的 nonce）才算 ok 并消费 attempt；
-   * 命中前反复 poll=pending，attempt 不存在=none，超时=expired。 */
+   * 命中前反复 poll=pending，attempt 不存在=none，タイムアウト=expired。 */
   poll(attemptId: string, pairing: ConnectionState["ownerPairing"], now: number = Date.now()): OwnerPairingPoll {
     const attempt = this.attempts.get(attemptId);
     if (!attempt) return { status: "none" };
@@ -138,7 +138,7 @@ export async function applyOwnerPairing(input: {
   return "paired";
 }
 
-/** 「配对 <64hex>」dm 命令解析（bridge 拦截面；小写 hex，与 start 下发逐字匹配）。 */
+/** 「ペアリング <64hex>」dm 命令解析（bridge 拦截面；小写 hex，与 start 下发逐字匹配）。 */
 export function parsePairingCommand(text: string): string | null {
-  return /^配对\s+([a-f0-9]{64})$/.exec(text)?.[1] ?? null;
+  return /^ペアリング\s+([a-f0-9]{64})$/.exec(text)?.[1] ?? null;
 }

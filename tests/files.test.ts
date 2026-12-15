@@ -47,7 +47,7 @@ test("readJson 损坏文档抛用户可读错误", async () => {
   try {
     const path = join(root, "broken.json");
     await writeFile(path, "{not json", "utf8");
-    await assert.rejects(() => readJson(path, (value) => value), /无法解析/);
+    await assert.rejects(() => readJson(path, (value) => value), /パースできません/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

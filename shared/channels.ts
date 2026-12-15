@@ -51,7 +51,7 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
     "telegram",
     "Telegram",
     "Send",
-    "使用 @BotFather 生成的 Bot Token 接入；私聊直接响应，群聊被提及或回复时响应。",
+    "@BotFather で生成した Bot Token で接続します。DM では直接応答し、グループではメンションまたは返信時に応答します。",
     [
       {
         key: "botToken",
@@ -66,7 +66,7 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
     "slack",
     "Slack",
     "Slack",
-    "使用预置 App Manifest 创建应用并开启 Socket Mode，然后填写 Bot Token 与 App Token。",
+    "プリセット App Manifest でアプリを作成し Socket Mode を有効化してから、Bot Token と App Token を入力してください。",
     [
       {
         key: "botToken",
@@ -88,7 +88,7 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
     "discord",
     "Discord",
     "Gamepad2",
-    "使用 Developer Portal 生成的 Bot Token；需开启 Message Content Intent。",
+    "Developer Portal で生成した Bot Token を使用します。Message Content Intent の有効化が必要です。",
     [
       {
         key: "token",
@@ -100,9 +100,9 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
   ),
   feishu: spec(
     "feishu",
-    "飞书",
+    "Feishu",
     "Bird",
-    "填写飞书开放平台应用的 App ID 与 App Secret，需要 im:message 读取与 im:resource 上传权限。",
+    "Feishu オープンプラットフォームアプリの App ID と App Secret を入力してください。im:message 読み取りと im:resource アップロード権限が必要です。",
     [
       { key: "appId", label: "App ID", required: true },
       {
@@ -113,16 +113,16 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
       },
       {
         key: "domain",
-        label: "域名",
-        placeholder: "feishu 或 lark，默认 feishu",
+        label: "ドメイン",
+        placeholder: "feishu または lark。デフォルトは feishu",
       },
     ],
   ),
   dingtalk: spec(
     "dingtalk",
-    "钉钉",
+    "DingTalk",
     "Bolt",
-    "填写钉钉开放平台企业内部应用的 Client ID 与 Client Secret，开通机器人能力。",
+    "DingTalk オープンプラットフォームの企業内部アプリの Client ID と Client Secret を入力し、bot 機能を有効化してください。",
     [
       { key: "clientId", label: "Client ID", required: true },
       {
@@ -137,7 +137,7 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
     "qq",
     "QQ",
     "MessageSquare",
-    "填写 QQ 开放平台机器人的 AppID 与 AppSecret，使用 WebSocket 长连接。",
+    "QQ オープンプラットフォーム bot の AppID と AppSecret を入力してください。WebSocket 長期接続を使用します。",
     [
       { key: "appId", label: "AppID", required: true },
       { key: "appSecret", label: "AppSecret", secure: true, required: true },
@@ -145,9 +145,9 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
   ),
   wecom: spec(
     "wecom",
-    "企业微信",
+    "WeCom",
     "Briefcase",
-    "填写企业微信智能机器人的 Bot ID 与 Secret，或使用扫码配对自动获取。",
+    "WeCom スマート bot の Bot ID と Secret を入力するか、QR ペアリングで自動取得してください。",
     [
       { key: "botId", label: "Bot ID", required: true },
       { key: "secret", label: "Secret", secure: true, required: true },
@@ -156,37 +156,37 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
   ),
   "wecom-app": spec(
     "wecom-app",
-    "企业微信应用",
+    "WeCom アプリ",
     "Building2",
-    "填写企业微信自建应用凭据；回调需要公网可达的 callbackBaseUrl。",
+    "WeCom 自建アプリの認証情報を入力してください。コールバックには公開到達可能な callbackBaseUrl が必要です。",
     [
-      { key: "corpId", label: "企业 ID", required: true },
+      { key: "corpId", label: "企業 ID", required: true },
       { key: "agentId", label: "AgentId", required: true },
-      { key: "secret", label: "应用 Secret", secure: true, required: true },
-      { key: "token", label: "回调 Token", secure: true, required: true },
+      { key: "secret", label: "アプリ Secret", secure: true, required: true },
+      { key: "token", label: "コールバック Token", secure: true, required: true },
       {
         key: "encodingAESKey",
         label: "EncodingAESKey",
         secure: true,
         required: true,
       },
-      { key: "callbackBaseUrl", label: "回调基址 (公网 URL)" },
-      { key: "apiBaseUrl", label: "API 代理地址" },
+      { key: "callbackBaseUrl", label: "コールバックベース URL（公開 URL）" },
+      { key: "apiBaseUrl", label: "API プロキシアドレス" },
     ],
   ),
   whatsapp: spec(
     "whatsapp",
     "WhatsApp",
     "Phone",
-    "使用手机 WhatsApp 扫码关联设备；默认仅响应账号自聊。",
+    "手机の WhatsApp で QR を読み取りデバイスを連携します。デフォルトでは自分との会話のみ応答します。",
     [],
     true,
   ),
   weixin: spec(
     "weixin",
-    "微信",
+    "WeChat",
     "MessageCircle",
-    "使用微信扫码登录机器人并配对；仅支持私聊。协议为未公开接口，存在稳定性风险。",
+    "WeChat の QR で bot にログインしてペアリングします。DM のみ対応。プロトコルは非公開インターフェースで、安定性リスクがあります。",
     [],
     true,
   ),
@@ -194,19 +194,19 @@ export const CHANNEL_SPECS: Record<ChannelId, ChannelSpec> = {
     "imessage",
     "iMessage",
     "Smartphone",
-    "仅 macOS：需要本机 Messages.app 登录并授予完全磁盘访问与自动化权限；Linux 不可用。",
+    "macOS のみ：本機の Messages.app へのログインと、フルディスクアクセス・自動化権限の付与が必要です。Linux では利用できません。",
     [],
   ),
   matrix: spec(
     "matrix",
     "Matrix",
     "Network",
-    "填写 homeserver 与访问令牌，或用户 ID 与密码二选一。E2EE 暂不支持。",
+    "homeserver とアクセストークン、またはユーザー ID とパスワードのどちらかを入力してください。E2EE は未対応です。",
     [
       { key: "homeserver", label: "Homeserver", required: true, placeholder: "https://matrix.example.org" },
-      { key: "userId", label: "用户 ID", required: true, placeholder: "@bot:example.org" },
+      { key: "userId", label: "ユーザー ID", required: true, placeholder: "@bot:example.org" },
       { key: "accessToken", label: "Access Token", secure: true, placeholder: "syt_..." },
-      { key: "password", label: "密码", secure: true },
+      { key: "password", label: "パスワード", secure: true },
     ],
   ),
 };

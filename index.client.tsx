@@ -23,7 +23,7 @@ export default function contribute(client: PluginClientContext) {
     client.addSidebarHeaderItem({ id: "im", title: "IM", Component: ImItem }),
     client.addCommandCenterItem({
       id: "im",
-      title: "IM 机器人",
+      title: "IM bot",
       icon: "MessagesSquare",
       context: "global",
       keywords: ["im", "bot", "telegram", "feishu", "wechat", "dingtalk", "slack", "discord", "whatsapp", "matrix"],

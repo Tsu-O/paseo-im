@@ -57,7 +57,7 @@ test("运行时依赖：源码不静态打包 @getpaseo/client", () => {
 
 test("daemon 客户端：从运行中的 Paseo 解析，而不是硬编码版本", () => {
   const source = readFileSync(join(root, "server", "daemon.ts"), "utf8");
-  assert.match(source, /createRequire/, "应通过 createRequire 从 paseo 安装解析宿主 client");
+  assert.match(source, /createRequire/, "应通過 createRequire 从 paseo 安装解析宿主 client");
   assert.match(source, /resolve\(\s*["']@getpaseo\/client\/node["']\s*\)/);
   assert.doesNotMatch(source, /appVersion\s*:\s*["']\d/, "appVersion 不能硬编码，应取宿主 client 的真实版本");
 });
