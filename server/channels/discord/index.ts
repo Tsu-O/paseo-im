@@ -231,7 +231,8 @@ export class DiscordAdapter implements ChannelAdapter {
     if (url === "") {
       throw new UserFacingError("Discord が利用可能な Gateway アドレスを返しませんでした。しばらくしてから再試行するか Discord のサービス状態を確認してください。");
     }
-    await this.connect(url);
+    const versioned = url.includes("?") ? url : `${url}/?v=10&encoding=json`;
+    await this.connect(versioned);
   }
 
   private async connect(url: string): Promise<void> {
@@ -279,6 +280,7 @@ export class DiscordAdapter implements ChannelAdapter {
         }
         return;
       }
+      if (packet.op === 0 && packet.t !== 'READY' && packet.t !== 'GUILD_CREATE') this.ctx.log('info', `[debug] dispatch t=${String(packet.t)}`);
       if (packet.op === 11) {
         this.heartbeatAcked = true;
         return;
@@ -325,6 +327,8 @@ export class DiscordAdapter implements ChannelAdapter {
         return;
       }
       if (packet.t === "MESSAGE_CREATE") {
+        const dbg = packet.d as { id?: unknown; channel_id?: unknown; guild_id?: unknown; author?: { bot?: unknown; id?: unknown } };
+        this.ctx.log("info", `[debug] MESSAGE_CREATE id=${String(dbg?.id)} ch=${String(dbg?.channel_id)} guild=${dbg?.guild_id ? "yes" : "no"} bot=${String(dbg?.author?.bot)}`);
         void this.handleMessage(packet.d).catch((error) => {
           this.ctx.log("error", `Discord メッセージ処理に失敗しました：${describeError(error)}`);
         });
