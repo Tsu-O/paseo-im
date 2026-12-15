@@ -280,7 +280,6 @@ export class DiscordAdapter implements ChannelAdapter {
         }
         return;
       }
-      if (packet.op === 0 && packet.t !== 'READY' && packet.t !== 'GUILD_CREATE') this.ctx.log('info', `[debug] dispatch t=${String(packet.t)}`);
       if (packet.op === 11) {
         this.heartbeatAcked = true;
         return;
@@ -327,8 +326,6 @@ export class DiscordAdapter implements ChannelAdapter {
         return;
       }
       if (packet.t === "MESSAGE_CREATE") {
-        const dbg = packet.d as { id?: unknown; channel_id?: unknown; guild_id?: unknown; author?: { bot?: unknown; id?: unknown } };
-        this.ctx.log("info", `[debug] MESSAGE_CREATE id=${String(dbg?.id)} ch=${String(dbg?.channel_id)} guild=${dbg?.guild_id ? "yes" : "no"} bot=${String(dbg?.author?.bot)}`);
         void this.handleMessage(packet.d).catch((error) => {
           this.ctx.log("error", `Discord メッセージ処理に失敗しました：${describeError(error)}`);
         });
