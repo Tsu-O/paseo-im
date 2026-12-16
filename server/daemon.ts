@@ -17,6 +17,9 @@ import type { PaseoApi } from "./paseo-types.ts";
 export interface DaemonConnection {
   api: PaseoApi;
   serverId: string | null;
+  /** Cross-plugin RPC (e.g. paseo-bots bots.mount). Only on the raw host client,
+   * not on the PaseoApi facade, hence surfaced separately. */
+  invokePluginRpc(pluginId: string, method: string, input: unknown): Promise<unknown>;
   close(): Promise<void>;
 }
 
@@ -32,7 +35,11 @@ interface HostClientModule {
       reconnect?: { enabled: boolean; baseDelayMs?: number; maxDelayMs?: number };
       logger?: { debug?(): void; info?(): void; warn?(): void; error?(): void };
     },
-  ): { connect(): Promise<void>; close(): Promise<void> };
+  ): {
+    connect(): Promise<void>;
+    close(): Promise<void>;
+    invokePluginRpc(pluginId: string, method: string, input: unknown): Promise<unknown>;
+  };
 }
 
 interface HostApiModule {
@@ -146,6 +153,7 @@ export async function connectLocalDaemon(home: string): Promise<DaemonConnection
   return {
     api: apiModule.createPaseoApi(client),
     serverId: lock.serverId ?? null,
+    invokePluginRpc: (pluginId, method, input) => client.invokePluginRpc(pluginId, method, input),
     close: async () => {
       await client.close();
     },

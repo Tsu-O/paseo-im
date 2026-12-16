@@ -467,7 +467,18 @@ export class Manager {
         tryOwnerPairing: (senderId, chatId, code) =>
           applyOwnerPairing({ book: this.pairingBook, state, connectionId: connection.id, senderId, chatId, code }),
       },
-      new Router(() => this.daemon(), this.makeLogger(connection), () => this.botsContract.all),
+      new Router(
+        () => this.daemon(),
+        this.makeLogger(connection),
+        () => this.botsContract.all,
+        async () => {
+          await this.daemon();
+          if (!this.daemonConnection) throw new Error("daemon に未接続です");
+          const connection = this.daemonConnection;
+          return (pluginId, method, input) => connection.invokePluginRpc(pluginId, method, input);
+        },
+        () => this.home || process.env.PASEO_HOME || "",
+      ),
     );
     // P2b 第一步：outbox 单向通知轮询（bots+ 写、本桥投递 ownerPairing；30s；signal 随接続中止清理）。
     bridge.startOutboxPolling();

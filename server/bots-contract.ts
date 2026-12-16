@@ -32,6 +32,16 @@ export const paseoImTargetsV1 = z
             agentId: z.string(),
             sensitiveCheck: z.boolean(),
             patterns: z.array(z.string()).default([]),
+            /** スレッド (会話) ごとに bot 人格付きの独立 chat を立てるモード (hermes 型)。
+             * 指定時は agentId を固定宛先として使わず、会話ごとに bots.system-prompt /
+             * bots.mount RPC で構成した agent を workspaceId 内に生成する。 */
+            botThread: z
+              .object({
+                botId: z.string(),
+                workspaceId: z.string(),
+              })
+              .strict()
+              .optional(),
           })
           .strict(),
       )

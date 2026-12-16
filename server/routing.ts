@@ -2,6 +2,7 @@ import type { PaseoApi } from "./paseo-types.ts";
 import type { Connection, Target } from "../shared/config.ts";
 import { UserFacingError } from "../shared/errors.ts";
 import type { PaseoImTargetEntry } from "./bots-contract.ts";
+import { BOT_LABEL, buildBotThreadAgentSpec, type InvokePluginRpc } from "./bots-bridge.ts";
 import { refreshLinkedAgent } from "./agents.ts";
 import type { StateStore } from "./state-store.ts";
 
@@ -38,15 +39,21 @@ export class Router {
   private readonly daemon: () => Promise<PaseoApi>;
   private readonly log: (level: "info" | "warn" | "error", message: string) => void;
   private readonly contractTargets?: () => ContractTargets;
+  private readonly invokePluginRpc?: () => Promise<InvokePluginRpc>;
+  private readonly home?: () => string;
 
   constructor(
     daemon: () => Promise<PaseoApi>,
     log?: (level: "info" | "warn" | "error", message: string) => void,
     contractTargets?: () => ContractTargets,
+    invokePluginRpc?: () => Promise<InvokePluginRpc>,
+    home?: () => string,
   ) {
     this.daemon = daemon;
     this.log = log ?? (() => {});
     this.contractTargets = contractTargets;
+    this.invokePluginRpc = invokePluginRpc;
+    this.home = home;
   }
 
   private api(): Promise<PaseoApi> {
@@ -89,6 +96,12 @@ export class Router {
       await state.mutate((draft) => {
         delete draft.conversations[conversationKey];
       });
+    }
+
+    const explicitTarget = (config.bindings as Record<string, Target | null>)[conversationKey] ?? config.target;
+    const contractEntry = explicitTarget ? null : (this.contractTargets?.() ?? [])[0] ?? null;
+    if (contractEntry?.botThread) {
+      return this.prepareBotThread(config, state, conversationKey, title, contractEntry, recreateSuffix);
     }
 
     if (target.kind === "agent") {
@@ -153,6 +166,83 @@ export class Router {
     }
     const aliveId = agent.id;
     this.log("info", `会話 agent 準備完了：${aliveId.slice(0, 8)} (conv=${conversationKey.slice(0, 40)})`);
+    await state.mutate((draft) => {
+      draft.conversations[conversationKey] = {
+        title: title || null,
+        agentId: aliveId,
+        workspaceId: created?.agent.workspaceId ?? null,
+        updatedAt: Date.now(),
+      };
+    });
+    return { agentId: aliveId, context: "" };
+  }
+
+  /** 会話ごとに bot 人格付き agent を生成する経路 (issue #680, hermes 型)。
+   * workspace は contract が指す bot の workspace、人格/memory/tools は
+   * paseo-bots の RPC (system-prompt/mount) から組み立てる。 */
+  private async prepareBotThread(
+    config: Connection,
+    state: StateStore,
+    conversationKey: string,
+    title: string,
+    entry: PaseoImTargetEntry,
+    recreateSuffix: string,
+  ): Promise<PrepareResult> {
+    const botThread = entry.botThread!;
+    if (!this.invokePluginRpc) {
+      throw new UserFacingError("bot スレッドモードには plugin RPC 経路が必要です (daemon 接続を確認してください)。");
+    }
+    const api = await this.api();
+    const workspace = api.workspaces.ref(botThread.workspaceId);
+    const source = await workspace.refresh();
+    if (!source || source.archivingAt) {
+      throw new UserFacingError("bot のワークスペースは利用できません（アーカイブ済みの可能性があります）。");
+    }
+
+    let spec;
+    try {
+      spec = await buildBotThreadAgentSpec(
+        {
+          invokePluginRpc: await this.invokePluginRpc(),
+          providersSnapshot: () => api.providers.snapshot().catch(() => null),
+          log: this.log,
+          ...(this.home ? { home: this.home() } : {}),
+        },
+        botThread.botId,
+      );
+    } catch (error) {
+      throw new UserFacingError(`bot スレッド agent の構成に失敗しました: ${(error as Error).message}`);
+    }
+
+    const buildPayload = (idempotencyKey: string) => ({
+      idempotencyKey,
+      agentId: spec.agentId,
+      config: spec.config as never,
+      labels: {
+        [BOT_LABEL]: botThread.botId,
+        [CONNECTION_LABEL]: config.id,
+        [CONVERSATION_LABEL]: conversationKey,
+      },
+      title: `${spec.bot.name} · ${title || conversationKey}`,
+    });
+
+    const isAlive = (
+      snap: { agent: { archivedAt?: string | null; status?: string | null } } | null | undefined,
+    ) => Boolean(snap && !snap.agent.archivedAt && snap.agent.status !== "closed");
+
+    let agent = await workspace.agents.create(buildPayload(`im-bot-${config.id}-${conversationKey}${recreateSuffix}`));
+    let created = await agent.refresh().catch(() => null);
+    if (!isAlive(created)) {
+      this.log("warn", `bot スレッド冪等作成が利用不能なインスタンスを返しました。ランダムキーで再作成します`);
+      const retry = await workspace.agents.create(buildPayload(`im-bot-${config.id}-${conversationKey}-g${Date.now().toString(36)}`));
+      created = await retry.refresh().catch(() => null);
+      if (!isAlive(created)) {
+        throw new UserFacingError("bot のワークスペースに新しい会話チャットを作成できません。ワークスペースを確認して再試行してください。");
+      }
+      agent = retry;
+    }
+    const aliveId = agent.id;
+    this.log("info", `bot スレッド agent 準備完了：${aliveId.slice(0, 8)} (bot=${botThread.botId}, conv=${conversationKey.slice(0, 40)})`);
     await state.mutate((draft) => {
       draft.conversations[conversationKey] = {
         title: title || null,

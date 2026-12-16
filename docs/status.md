@@ -16,6 +16,15 @@
 
 会话绑定现状（`connections/<id>/state.json` 的 conversations）：QQ/TG/微信 DM 均指向共同对话 agent（target-agent）。修改去向请走 App「连接详情 → 消息去向」保存——save 时自动把跟随旧 agent 的会话绑定迁移/矫正（gotchas §5.8），无需手动清理。
 
+## 1.5 bot スレッドモード (issue #680, hermes 型スレッド分離)
+
+contract target に `botThread: {botId, workspaceId}` を指定すると、固定 agent への集約ではなく
+**会話 (スレッド) ごとに bot 人格・memory・tools を載せた独立 agent** を bot の workspace 内に生成する。
+人格/memory は `paseo-bots` plugin の公式 RPC (`bots.system-prompt` / `bots.mount`) から組み立て、
+生成 agent には `paseo-bots.bot` label を付ける (Bots UI から管理可能)。顕式 binding/デフォルト宛先は
+contract より優先。v1 の既知のギャップ: library skills MCP 未対応 (警告ログのうえ無視)。
+検証: `node --test tests/bots-bridge.test.ts` (8 件)。
+
 ## 2. 缺陷修复索引（实机调试全记录，按主题）
 
 | 主题 | 现象 | 根因 | 细节 |
