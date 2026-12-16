@@ -220,3 +220,13 @@ PASEO_HOME=$T paseo daemon stop --home $T
 ```
 
 **验证**（2026-12-05）：`daemon start` 后进程独立存活，插件安装/RPC/停止全流程通过；生产 daemon 未受影响。
+
+## 10. bot スレッド agent 作成が devin で拒否される (exact MCP grants)
+
+**現象**: botThread 契約経路で会話 agent 作成時に `Provider 'devin' cannot preapprove exact MCP tools for unattended execution; select Claude, Codex, or OpenCode` で配信失敗。
+
+**根因**: `toolPolicy.preapproved` (exact MCP tool grants) を受け付けるのは claude/codex/opencode のみ。devin 等に渡すと daemon が chat 作成ごと拒否する。oliexe/paseo-bots 側は `supportsToolGrants()` で防いでおり、bridge 側の再現時にこのガードを落としていた。
+
+**修復**: `supportsToolGrants` を server/bots-bridge.ts に再現し、非対応 provider では toolPolicy ごと省略。
+
+**検証**: tests/bots-bridge.test.ts — devin で toolPolicy 省略、claude で grant 付与の両ケース。
