@@ -64,7 +64,7 @@ class FakeWecomClient {
     this.calls.push({ method: "connect", args: [] });
     if (this.connectShouldThrow) throw this.connectShouldThrow;
     this.linkUp = true;
-    // 真实 SDK 的事件在连接建立后异步到达；微任务即可让 start() 的等待先完成注册。
+    // 真实 SDK 的事件在接続建立后异步到达；微任务即可让 start() 的等待先完成注册。
     queueMicrotask(() => {
       if (this.authErrorOnConnect) this.emit("error", this.authErrorOnConnect);
       else if (this.authOnConnect) this.emit("authenticated");
@@ -145,7 +145,7 @@ function wecomConnection(overrides: Partial<WecomConnection> = {}): WecomConnect
   const parsed = connectionSchema.parse({
     channel: "wecom",
     id: "00000000-0000-4000-8000-000000000001",
-    name: "测试企业微信机器人",
+    name: "テストWeCom机器人",
     enabled: true,
     target: null,
     policy: {},
@@ -214,7 +214,7 @@ async function untilStateIncludes(h: Harness, msgid: string): Promise<void> {
   for (;;) {
     const raw = await readFile(statePath, "utf8").catch(() => "");
     if (raw.includes(msgid)) return;
-    if (Date.now() > deadline) throw new Error(`状态文件未包含 ${msgid}`);
+    if (Date.now() > deadline) throw new Error(`状態文件未包含 ${msgid}`);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -408,7 +408,7 @@ test("normalize: 语音无转写时使用占位符", async () => {
   }
 });
 
-test("normalize: msgid 去重且状态持久化", async () => {
+test("normalize: msgid 去重且状態持久化", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -430,7 +430,7 @@ test("normalize: msgid 去重且状态持久化", async () => {
   }
 });
 
-test("normalize: 重启后依据持久化状态继续去重", async () => {
+test("normalize: 重启后依据持久化状態继续去重", async () => {
   const first = await setup();
   let second: Harness | null = null;
   try {
@@ -579,7 +579,7 @@ test("sendText: 超长文本分块且每块不超限", async () => {
   }
 });
 
-test("sendText: 平台拒绝帧包装为中文用户可读错误", async () => {
+test("sendText: 平台拒否帧包装为中文用户可读错误", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -612,7 +612,7 @@ test("sendMedia: 上传临时素材后发送媒体消息", async () => {
   }
 });
 
-test("sendMedia: 空文件与超限文件拒绝发送", async () => {
+test("sendMedia: 空文件与超限文件拒否发送", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -757,7 +757,7 @@ test("start: 认证失败立即失败且不再重连", async () => {
   }
 });
 
-test("start: 就绪超时抛出超时错误并断开", async () => {
+test("start: 準備完了タイムアウト抛出タイムアウト错误并断开", async () => {
   // Real platform-clock behavior: the ready window races the fs state load for
   // timer registration, so a mocked clock would tick before it exists.
   const h = await setup({ readyTimeoutMs: 250 });
@@ -765,7 +765,7 @@ test("start: 就绪超时抛出超时错误并断开", async () => {
     h.client.authOnConnect = false;
     await assert.rejects(
       h.adapter.start(),
-      (error: unknown) => error instanceof UserFacingError && error.message.includes("超时"),
+      (error: unknown) => error instanceof UserFacingError && error.message.includes("タイムアウト"),
     );
     assert.ok(h.client.callsOf("disconnect").length >= 1);
   } finally {
@@ -811,7 +811,7 @@ test("reconnect: stop 后不再重连", async () => {
   }
 });
 
-test("testConnection: 连接状态反映结果", async () => {
+test("testConnection: 接続状態反映结果", async () => {
   const h = await setup();
   try {
     assert.deepEqual(await h.adapter.testConnection!(), { ok: false, detail: "适配器尚未启动。" });
@@ -839,7 +839,7 @@ test("configure: 拆分机密并校验必填字段", () => {
   );
 });
 
-test("definition: create 工厂与默认依赖可用", async () => {
+test("definition: create 工厂与デフォルト依赖可用", async () => {
   const h = await setup();
   try {
     assert.equal(h.adapter.channel, "wecom");
@@ -913,7 +913,7 @@ test("stream: 记录被逐出后完成抛出中文用户可读错误", async () 
   }
 });
 
-test("markSeen: 状态写失败回滚去重记录，恢复后同一条消息可再次处理", async () => {
+test("markSeen: 状態写失败回滚去重记录，恢复后同一条消息可再次处理", async () => {
   const root = await mkdtemp(join(tmpdir(), "paseo-wecom-rollback-"));
   const dataDir = join(root, "data");
   const mediaDir = join(root, "media");
@@ -954,12 +954,12 @@ test("markSeen: 状态写失败回滚去重记录，恢复后同一条消息可�
   }
 });
 
-test("stop: 解除未完成的就绪等待，失败路径不留已启动假象", async () => {
+test("stop: 解除未完成的準備完了等待，失败路径不留已启动假象", async () => {
   const h = await setup({ readyTimeoutMs: 20_000 });
   try {
-    h.client.authOnConnect = false; // 永不就绪，start 卡在 waitForReady
+    h.client.authOnConnect = false; // 永不準備完了，start 卡在 waitForReady
     const starting = h.adapter.start();
-    // 有界轮询 connect 调用：connect() 与就绪门注册之间无 await 间隙，
+    // 有界轮询 connect 调用：connect() 与準備完了门注册之间无 await 间隙，
     // 记录到调用即说明 start 已进入 waitForReady 等待。
     const deadline = Date.now() + 2_000;
     while (h.client.callsOf("connect").length === 0 && Date.now() <= deadline) {

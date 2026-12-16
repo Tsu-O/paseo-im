@@ -1,4 +1,4 @@
-/** 飞书（Lark）渠道适配器 — WebSocket 长连接（@larksuiteoapi/node-sdk）。
+/** Feishu（Lark）渠道适配器 — WebSocket 长接続（@larksuiteoapi/node-sdk）。
  * Protocol facts ported from xmanrui/dsh-im (MIT): im.message.receive_v1
  * flattened event shape（sender/message{chat_id, chat_type, message_id,
  * message_type, content 为 JSON 字符串, mentions[{key, id.open_id}],
@@ -43,7 +43,7 @@ import type {
 
 export type FeishuConnection = Extract<Connection, { channel: "feishu" }>;
 
-/** 飞书单条文本消息分块上限（任务规定的 4 000 字，≤ 卡片 18 000 字节预算）。 */
+/** Feishu单条文本消息分块上限（任务规定的 4 000 字，≤ 卡片 18 000 字节预算）。 */
 const MAX_CHUNK_CHARS = 4_000;
 /** cardkit 卡片实体上限 18 000 字节；留出安全余量给包裹结构。 */
 const CARD_MAX_BYTES = 17_000;
@@ -53,7 +53,7 @@ const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 const RECONNECT_DELAYS_MS = [1_000, 3_000, 5_000, 10_000, 30_000] as const;
 const SEEN_CAP = 1_000;
 const STREAMS_CAP = 32;
-const PROGRESS_PLACEHOLDER = "⏳ 正在处理…";
+const PROGRESS_PLACEHOLDER = "⏳ 処理中…";
 
 const adapterStateSchema = z
   .object({
@@ -63,7 +63,7 @@ const adapterStateSchema = z
   })
   .strict();
 
-/** 飞书 Open API 统一响应外壳。 */
+/** Feishu Open API 统一响应外壳。 */
 export interface LarkEnvelope<T> {
   code?: number;
   msg?: string;
@@ -88,7 +88,7 @@ export interface LarkResourceResult {
   headers: unknown;
 }
 
-/** SDK Client 中适配器实际触碰的结构化子集；测试用 fake 实现它。 */
+/** SDK Client 中适配器实际触碰的结构化子集；テスト用 fake 实现它。 */
 export interface LarkClientLike {
   im: {
     v1: {
@@ -202,7 +202,7 @@ export interface FeishuCredentials {
 }
 
 export interface FeishuAdapterDeps {
-  /** 预建传输（测试注入 fake）；默认按凭据构建 SDK 客户端。 */
+  /** 预建传输（テスト注入 fake）；デフォルト按凭据构建 SDK 客户端。 */
   client?: LarkClientLike;
   createClient?: (credentials: FeishuCredentials) => LarkClientLike;
   wsClient?: FeishuWSClientLike;
@@ -242,7 +242,7 @@ export async function defaultDeps(): Promise<
   };
 }
 
-/** 测试/管理端入口：注入 deps 即可 mock 全部传输层。 */
+/** テスト/管理端入口：注入 deps 即可 mock 全部传输层。 */
 export function createAdapter(
   ctx: AdapterContext<FeishuConnection>,
   deps?: FeishuAdapterDeps,
@@ -309,10 +309,10 @@ function feishuError(operation: string, error: unknown): UserFacingError {
   const codeNote = code !== null ? `（错误码 ${code}）` : "";
   if (isPermissionFailure(code, message)) {
     return new UserFacingError(
-      `飞书${operation}失败${codeNote}：${message}。请在飞书开放平台为应用开通所需权限（如 im:message、im:resource、cardkit 卡片读写），并重新发布应用版本。`,
+      `Feishu${operation}失败${codeNote}：${message}。请在Feishu开放平台为应用开通所需权限（如 im:message、im:resource、cardkit 卡片读写），并重新发布应用版本。`,
     );
   }
-  return new UserFacingError(`飞书${operation}失败${codeNote}：${message}`);
+  return new UserFacingError(`Feishu${operation}失败${codeNote}：${message}`);
 }
 
 /** 校验业务码并返回 data；code != 0 视为失败。 */
@@ -454,7 +454,7 @@ function sanitizeName(name: string, fallback: string): string {
   return cleaned || fallback;
 }
 
-/** 常用 emoji → 飞书 emoji_type；已是大写键名的直接透传。 */
+/** 常用 emoji → Feishu emoji_type；已是大写键名的直接透传。 */
 const EMOJI_TYPES: Record<string, string> = {
   "👍": "THUMBSUP",
   "👎": "THUMBSDOWN",
@@ -491,7 +491,7 @@ function progressCard(markdown: string): Record<string, unknown> {
 async function readBounded(stream: Readable, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
-  const onAbort = () => stream.destroy(new Error("下载已中止"));
+  const onAbort = () => stream.destroy(new Error("下载中止されました"));
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
     for await (const chunk of stream) {
@@ -500,7 +500,7 @@ async function readBounded(stream: Readable, maxBytes: number, signal?: AbortSig
       if (size > maxBytes) {
         stream.destroy();
         throw new UserFacingError(
-          `飞书媒体超过 ${Math.round(maxBytes / 1024 / 1024)}MB 下载上限，已跳过。`,
+          `Feishu媒体超过 ${Math.round(maxBytes / 1024 / 1024)}MB 下载上限，已跳过。`,
         );
       }
       chunks.push(data);
@@ -552,31 +552,31 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   async start(): Promise<void> {
-    if (this.#started) throw new UserFacingError("飞书适配器已启动。");
-    if (this.#stopped) throw new UserFacingError("飞书适配器已停止，请重新保存连接以重建适配器。");
+    if (this.#started) throw new UserFacingError("Feishu适配器已启动。");
+    if (this.#stopped) throw new UserFacingError("Feishu适配器已停止，请重新保存接続以重建适配器。");
     if (!this.#deps.createClient || !this.#deps.createWSClient || !this.#deps.createDispatcher) {
-      // 默认依赖垫底，注入项（含显式 undefined 的槽位）必须最后展开以胜出。
+      // デフォルト依赖垫底，注入项（含显式 undefined 的槽位）必须最后展开以胜出。
       this.#deps = { ...(await defaultDeps()), ...this.#deps };
     }
     const appId = nonEmpty(this.#ctx.config.appId);
     const appSecret = nonEmpty(this.#ctx.secrets.appSecret);
     if (!appId || !appSecret) {
-      throw new UserFacingError("请在连接设置中填写飞书应用的 App ID，并在密钥中填写 App Secret。");
+      throw new UserFacingError("请在接続设置中填写Feishu应用的 App ID，并在密钥中填写 App Secret。");
     }
     this.#credentials = { appId, appSecret, domain: this.#ctx.config.domain ?? "feishu" };
     this.#client = (this.#deps.client ?? this.#deps.createClient?.(this.#credentials)) ?? null;
-    if (!this.#client) throw new UserFacingError("飞书客户端创建失败，请检查适配器依赖配置。");
+    if (!this.#client) throw new UserFacingError("Feishu客户端创建失败，请检查适配器依赖配置。");
 
     await this.#loadState();
     // 启动即校验凭据并缓存机器人 open_id（@ 判定与退群依赖它）。
     const bot = await this.#fetchBotInfo(this.#client);
     this.#botOpenId = bot.openId;
     if (!bot.openId) {
-      this.#ctx.log("warn", "飞书机器人信息未返回 open_id，群内 @提及 触发判定将不可用。");
+      this.#ctx.log("warn", "Feishu机器人信息未返回 open_id，群内 @提及 触发判定将不可用。");
     }
 
     this.#dispatcher = (this.#deps.dispatcher ?? this.#deps.createDispatcher?.()) ?? null;
-    if (!this.#dispatcher) throw new UserFacingError("飞书事件分发器创建失败，请检查适配器依赖配置。");
+    if (!this.#dispatcher) throw new UserFacingError("Feishu事件分发器创建失败，请检查适配器依赖配置。");
     this.#dispatcher.register({
       "im.message.receive_v1": (event) => this.#handleEvent(event),
     });
@@ -644,10 +644,10 @@ export class FeishuAdapter implements ChannelAdapter {
       throw new UserFacingError(`无法读取待发送的${label} ${outbound.path}：${error.message}`);
     });
     if (bytes.length === 0) {
-      throw new UserFacingError(`无法发送空的${label}，飞书拒绝空媒体。`);
+      throw new UserFacingError(`无法发送空的${label}，Feishu拒否空媒体。`);
     }
     if (bytes.length > MAX_UPLOAD_BYTES) {
-      throw new UserFacingError(`待发送的${label}超过飞书 30MB 媒体上限，未发送。`);
+      throw new UserFacingError(`待发送的${label}超过Feishu 30MB 媒体上限，未发送。`);
     }
     const client = this.#requireClient();
     let msgType: string;
@@ -659,7 +659,7 @@ export class FeishuAdapter implements ChannelAdapter {
           throw feishuError("上传图片", error);
         });
       const key = nonEmpty(uploaded?.image_key);
-      if (!key) throw new UserFacingError("飞书图片上传未返回 image_key，发送已取消。");
+      if (!key) throw new UserFacingError("Feishu图片上传未返回 image_key，发送已取消。");
       msgType = "image";
       content = JSON.stringify({ image_key: key });
     } else {
@@ -670,7 +670,7 @@ export class FeishuAdapter implements ChannelAdapter {
           throw feishuError("上传文件", error);
         });
       const key = nonEmpty(uploaded?.file_key);
-      if (!key) throw new UserFacingError("飞书文件上传未返回 file_key，发送已取消。");
+      if (!key) throw new UserFacingError("Feishuファイルアップロード未返回 file_key，发送已取消。");
       msgType = "file";
       content = JSON.stringify({ file_key: key });
     }
@@ -699,7 +699,7 @@ export class FeishuAdapter implements ChannelAdapter {
           }),
         );
         cardId = nonEmpty(created.data?.card_id);
-        if (!cardId) throw new UserFacingError("飞书进度卡片创建未返回 card_id。");
+        if (!cardId) throw new UserFacingError("Feishu进度卡片创建未返回 card_id。");
         messageId = await this.#deliver(
           chatId,
           threadId,
@@ -710,7 +710,7 @@ export class FeishuAdapter implements ChannelAdapter {
       } catch (error) {
         cardId = null;
         messageId = undefined;
-        this.#ctx.log("warn", `飞书进度卡片创建失败，将直接发送最终回复：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `Feishu进度卡片创建失败，将直接发送最终回复：${descriptionOf(error)}`);
       }
     }
     if (this.#streams.size >= STREAMS_CAP) {
@@ -737,7 +737,7 @@ export class FeishuAdapter implements ChannelAdapter {
 
   async streamFinish(streamId: string, text: string): Promise<{ messageId?: string }> {
     const record = this.#streams.get(streamId);
-    if (!record) throw new Error(`飞书流式回复记录不存在：${streamId}`);
+    if (!record) throw new Error(`Feishu流式回复记录不存在：${streamId}`);
     this.#streams.delete(streamId);
     record.finished = true;
     const content = text.trim();
@@ -778,7 +778,7 @@ export class FeishuAdapter implements ChannelAdapter {
   async leaveChat(chatId: string): Promise<void> {
     const client = this.#requireClient();
     const botOpenId = this.#botOpenId;
-    if (!botOpenId) throw new UserFacingError("飞书机器人 open_id 未知，无法退出群聊。");
+    if (!botOpenId) throw new UserFacingError("Feishu机器人 open_id 不明，无法退出群聊。");
     unwrap(
       "退出群聊",
       await client.im.v1.chatMembers
@@ -804,10 +804,10 @@ export class FeishuAdapter implements ChannelAdapter {
       return { ok: false, detail: "请先填写 App ID 与 App Secret。" };
     }
     const client = this.#client ?? this.#deps.createClient?.(credentials);
-    if (!client) return { ok: false, detail: "飞书客户端不可用，请检查适配器依赖配置。" };
+    if (!client) return { ok: false, detail: "Feishu客户端不可用，请检查适配器依赖配置。" };
     try {
       const bot = await this.#fetchBotInfo(client);
-      const name = bot.name ?? "未知应用";
+      const name = bot.name ?? "不明应用";
       if (!bot.openId) return { ok: true, detail: `凭据有效：${name}（未返回 open_id）。` };
       return { ok: true, detail: `凭据有效：${name}（${bot.openId}）。` };
     } catch (error) {
@@ -815,7 +815,7 @@ export class FeishuAdapter implements ChannelAdapter {
     }
   }
 
-  /** 群管理员判定：群主或群管理员列表命中即为管理员。 */
+  /** グループ管理者判定：群主或グループ管理者列表命中即为管理员。 */
   async isAdmin(chatId: string, senderId: string): Promise<boolean> {
     const client = this.#client;
     if (!client) return false;
@@ -840,7 +840,7 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   #requireClient(): LarkClientLike {
-    if (!this.#client) throw new UserFacingError("飞书适配器尚未启动。");
+    if (!this.#client) throw new UserFacingError("Feishu适配器尚未启动。");
     return this.#client;
   }
 
@@ -849,7 +849,7 @@ export class FeishuAdapter implements ChannelAdapter {
     try {
       body = await client.request({ method: "GET", url: "/open-apis/bot/v3/info" });
     } catch (error) {
-      throw new UserFacingError(`无法连接飞书服务：${descriptionOf(error)}。请检查网络后重试。`);
+      throw new UserFacingError(`无法接続Feishu服务：${descriptionOf(error)}。请检查网络后重试。`);
     }
     const record = isRecord(body) ? body : {};
     const code = Number(record.code ?? 0);
@@ -857,11 +857,11 @@ export class FeishuAdapter implements ChannelAdapter {
       const message = nonEmpty(record.msg) ?? `code ${code}`;
       if (isPermissionFailure(code, message)) {
         throw new UserFacingError(
-          `飞书凭据校验失败（错误码 ${code}）：${message}。请检查 App ID 与 App Secret 是否正确。`,
+          `Feishu凭据校验失败（错误码 ${code}）：${message}。请检查 App ID 与 App Secret 是否正确。`,
         );
       }
       throw new UserFacingError(
-        `飞书凭据校验失败（错误码 ${code}）：${message}。请检查 App ID 与 App Secret 是否正确，并确认应用已启用机器人能力。`,
+        `Feishu凭据校验失败（错误码 ${code}）：${message}。请检查 App ID 与 App Secret 是否正确，并确认应用已启用机器人能力。`,
       );
     }
     const bot = isRecord(record.bot) ? record.bot : isRecord(record.data) ? record.data : {};
@@ -880,12 +880,12 @@ export class FeishuAdapter implements ChannelAdapter {
           this.#reconnectIndex = 0;
         },
       });
-    if (!ws) throw new UserFacingError("飞书 WebSocket 客户端创建失败，请检查适配器依赖配置。");
+    if (!ws) throw new UserFacingError("Feishu WebSocket 客户端创建失败，请检查适配器依赖配置。");
     this.#ws = ws;
     try {
       await ws.start({ eventDispatcher: this.#dispatcher });
     } catch (error) {
-      throw feishuError("建立长连接", error);
+      throw feishuError("建立长接続", error);
     }
   }
 
@@ -901,12 +901,12 @@ export class FeishuAdapter implements ChannelAdapter {
     const delays = this.#deps.reconnectDelaysMs ?? RECONNECT_DELAYS_MS;
     const delay = delays[Math.min(this.#reconnectIndex, delays.length - 1)];
     this.#reconnectIndex += 1;
-    this.#ctx.log("warn", `飞书长连接中断，${Math.round(delay / 1000)} 秒后重连。`);
+    this.#ctx.log("warn", `Feishu长接続中断，${Math.round(delay / 1000)} 秒后重连。`);
     this.#reconnectTimer = setTimeout(() => {
       this.#reconnectTimer = null;
       if (this.#stopped || this.#ctx.signal.aborted) return;
       // 重建 WSClient 实例：旧实例断开后可能触发 SDK 内部自动重连，复用会形成
-      // 新旧双路连接；注入的 wsClient 无重建入口，保持原样复用。
+      // 新旧双路接続；注入的 wsClient 无重建入口，保持原样复用。
       if (!this.#deps.wsClient) {
         this.#ws?.close?.({});
         this.#ws = null;
@@ -977,11 +977,11 @@ export class FeishuAdapter implements ChannelAdapter {
         const maxBytes = Math.max(1, settings.imageMaxDownloadMb) * 1024 * 1024;
         media = await this.#downloadMedia(messageId, targets.slice(0, Math.max(1, settings.imageMaxCount)), maxBytes);
       } catch (error) {
-        this.#ctx.log("warn", `飞书媒体下载失败，本次消息仅保留文本：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `Feishu媒体下载失败，本次消息仅保留文本：${descriptionOf(error)}`);
       }
     }
 
-    // bot open_id 未知时按“有 @ 即算”降级（与 dsh bridge 同款兜底）。
+    // bot open_id 不明时按“有 @ 即算”降级（与 dsh bridge 同款兜底）。
     const mention = this.#botOpenId
       ? mentions.some((entry) => entry.id?.open_id === this.#botOpenId)
       : mentions.length > 0;
@@ -1042,7 +1042,7 @@ export class FeishuAdapter implements ChannelAdapter {
         await writeFile(path, buffer);
         media.push({ kind: target.kind, path, mime: guessMime(name, target.kind), name });
       } catch (error) {
-        this.#ctx.log("warn", `飞书媒体下载失败，已跳过：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `Feishu媒体下载失败，已跳过：${descriptionOf(error)}`);
       }
     }
     return media;
@@ -1097,7 +1097,7 @@ export class FeishuAdapter implements ChannelAdapter {
       return true;
     } catch (error) {
       record.broken = true;
-      this.#ctx.log("warn", `飞书进度卡片更新失败，将在完成时直接发送：${descriptionOf(error)}`);
+      this.#ctx.log("warn", `Feishu进度卡片更新失败，将在完成时直接发送：${descriptionOf(error)}`);
       return false;
     }
   }
@@ -1110,7 +1110,7 @@ export class FeishuAdapter implements ChannelAdapter {
     } catch (error) {
       this.#seen = [];
       this.#own = [];
-      this.#ctx.log("warn", `飞书适配器状态文件损坏，已重置去重记录：${descriptionOf(error)}`);
+      this.#ctx.log("warn", `Feishu适配器状態文件损坏，已重置去重记录：${descriptionOf(error)}`);
     }
   }
 
@@ -1140,7 +1140,7 @@ export const definition: ChannelDefinition<FeishuConnection> = {
     requireFields(CHANNEL_SPECS.feishu.fields, fields);
     const domain = (fields.domain ?? "").trim().toLowerCase() || "feishu";
     if (domain !== "feishu" && domain !== "lark") {
-      throw new UserFacingError("飞书域名仅支持 feishu 或 lark。");
+      throw new UserFacingError("Feishuドメイン仅支持 feishu 或 lark。");
     }
     const result = defaultConfigure("feishu", fields);
     result.config.domain = domain;

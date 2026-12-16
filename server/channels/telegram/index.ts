@@ -46,10 +46,10 @@ const TELEGRAM_API_BASE = "https://api.telegram.org";
 const TOKEN_PATTERN = /^\d{5,20}:[A-Za-z0-9_-]{20,}$/;
 const CHAT_TYPES: Record<string, true> = { private: true, group: true, supergroup: true };
 const COMMAND_MENU = [
-  { command: "new", description: "开始新对话" },
-  { command: "status", description: "查看当前状态" },
-  { command: "stop", description: "停止当前任务" },
-  { command: "help", description: "显示帮助" },
+  { command: "new", description: "新しい会話を開始" },
+  { command: "status", description: "現在の状態を確認" },
+  { command: "stop", description: "現在のタスクを停止" },
+  { command: "help", description: "ヘルプを表示" },
 ];
 
 // -------------------------------------------------------- untrusted payloads
@@ -120,7 +120,7 @@ export function defaultDeps(ctx: AdapterContext<TelegramConnection>): TelegramDe
         signal: controller.signal,
       });
     } catch (error) {
-      if (controller.signal.aborted) throw new Error("Telegram 请求已中止");
+      if (controller.signal.aborted) throw new Error("Telegram リクエストは中止されました");
       throw error;
     }
     let body: TelegramResponseBody | null = null;
@@ -132,7 +132,7 @@ export function defaultDeps(ctx: AdapterContext<TelegramConnection>): TelegramDe
     if (!response.ok || body?.ok !== true) {
       const retryAfter = Number(body?.parameters?.retry_after);
       throw new TelegramApiError(
-        body?.description ?? `Telegram ${method} 请求失败（HTTP ${response.status}）`,
+        body?.description ?? `Telegram ${method} リクエストに失敗しました（HTTP ${response.status}）`,
         response.status,
         Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : undefined,
       );
@@ -143,17 +143,17 @@ export function defaultDeps(ctx: AdapterContext<TelegramConnection>): TelegramDe
   async function download(fileId: string): Promise<Uint8Array> {
     const file = await call("getFile", { file_id: fileId });
     if (!isRecord(file) || !str(file.file_path)) {
-      throw new Error("Telegram 未返回文件路径，无法下载媒体文件");
+      throw new Error("Telegram がファイルパスを返さなかったため、メディアファイルをダウンロードできません");
     }
     const filePath = str(file.file_path) ?? "";
     if (filePath.startsWith("/") || filePath.includes("..") || filePath.includes("\\")) {
-      throw new Error("Telegram 返回的文件路径无效，无法下载媒体文件");
+      throw new Error("Telegram が返したファイルパスが無効なため、メディアファイルをダウンロードできません");
     }
     const response = await fetch(`${TELEGRAM_API_BASE}/file/bot${token}/${filePath}`, {
       signal: controller.signal,
     });
     if (!response.ok) {
-      throw new TelegramApiError(`Telegram 文件下载失败（HTTP ${response.status}）`, response.status);
+      throw new TelegramApiError(`Telegram ファイルダウンロードに失敗しました（HTTP ${response.status}）`, response.status);
     }
     return new Uint8Array(await response.arrayBuffer());
   }
@@ -475,12 +475,12 @@ function resultMessageId(result: unknown): string | undefined {
 
 function terminalMessage(status: number): string {
   if (status === 401) {
-    return "Bot Token 无效或已被撤销（401 Unauthorized），长轮询已停止。请在 @BotFather 使用 /token 重新获取，并更新连接配置。";
+    return "Bot Token が無効または失効しています（401 Unauthorized）。ポーリングを停止しました。@BotFather で /token を使って再取得し、接続設定を更新してください。";
   }
   if (status === 403) {
-    return "Telegram 拒绝访问该 Bot（403 Forbidden），长轮询已停止。请确认 Bot 未被封禁后在连接设置重试。";
+    return "Telegram が Bot へのアクセスを拒否しました（403 Forbidden）。ポーリングを停止しました。Bot が凍結されていないか確認し、接続設定で再試行してください。";
   }
-  return "存在冲突的 getUpdates 轮询或 Webhook（409 Conflict），长轮询已停止。请确认没有其他进程使用同一 Token 轮询，并执行 deleteWebhook 清除 Webhook。";
+  return "競合する getUpdates ポーリングまたは Webhook があります（409 Conflict）。ポーリングを停止しました。同じ Token でポーリングしている他のプロセスがないか確認し、deleteWebhook で Webhook を削除してください。";
 }
 
 export class TelegramAdapter implements ChannelAdapter {
@@ -530,12 +530,12 @@ export class TelegramAdapter implements ChannelAdapter {
     const token = (this.ctx.secrets.botToken ?? "").trim();
     if (!token) {
       throw new UserFacingError(
-        "缺少 Bot Token：请在 Paseo → IM 的连接设置中填写 @BotFather 生成的 Bot Token 后重试。",
+        "Bot Token がありません。Paseo → IM の接続設定に @BotFather が発行した Bot Token を入力して再試行してください。",
       );
     }
     if (!TOKEN_PATTERN.test(token)) {
       throw new UserFacingError(
-        "Bot Token 格式不正确：应为「机器人ID:密钥」（示例：123456:ABC-DEF...）。请从 @BotFather 重新复制完整 Token。",
+        "Bot Token の形式が正しくありません。「ボットID:キー」の形式です（例：123456:ABC-DEF...）。@BotFather から完全な Token をコピーし直してください。",
       );
     }
     this.started = true;
@@ -556,7 +556,7 @@ export class TelegramAdapter implements ChannelAdapter {
   private async connect(): Promise<void> {
     let attempt = 0;
     for (;;) {
-      if (this.signal.aborted) throw new Error("连接已中止，Telegram 适配器无法启动");
+      if (this.signal.aborted) throw new Error("接続が中止されたため、Telegram アダプターを起動できません");
       if (this.fatal) throw this.fatal;
       try {
         const me = await this.deps.api.call("getMe", {});
@@ -566,19 +566,19 @@ export class TelegramAdapter implements ChannelAdapter {
           || me.is_bot !== true
         ) {
           throw new UserFacingError(
-            "getMe 返回异常：该 Token 不属于任何机器人。请确认使用的是 @BotFather 签发的 Bot Token。",
+            "getMe が異常を返しました：この Token はどのボットにも属していません。@BotFather が発行した Bot Token を使用しているか確認してください。",
           );
         }
         this.botId = String(int(me.id));
         this.botUsername = (str(me.username) ?? "").replace(/^@/, "").trim();
         if (!this.botUsername) {
-          this.ctx.log("warn", "该 Bot 未返回 username：群聊 @提及 判定将不可用。");
+          this.ctx.log("warn", "この Bot は username を返しませんでした。グループでの @メンション判定が利用できません。");
         }
         const webhook = await this.deps.api.call("getWebhookInfo", {});
         const url = (isRecord(webhook) ? str(webhook.url) : undefined)?.trim() ?? "";
         if (url) {
           throw new UserFacingError(
-            `该 Bot 已设置 Webhook（${url}），与长轮询模式冲突。请先调用 deleteWebhook（或在 BotFather 执行 /deletehook）后重试。`,
+            `この Bot には Webhook（${url}）が設定されており、ポーリングモードと競合します。先に deleteWebhook を呼び出す（または BotFather で /deletehook を実行する）かしてから再試行してください。`,
           );
         }
         if (this.state.cursor === null) {
@@ -592,7 +592,7 @@ export class TelegramAdapter implements ChannelAdapter {
         try {
           await this.deps.api.call("setMyCommands", { commands: COMMAND_MENU });
         } catch (error) {
-          this.ctx.log("warn", `注册 Telegram 命令菜单失败（不影响收发）：${asError(error).message}`);
+          this.ctx.log("warn", `Telegram コマンドメニューの登録に失敗しました（送受信には影響しません）：${asError(error).message}`);
         }
         return;
       } catch (error) {
@@ -601,19 +601,19 @@ export class TelegramAdapter implements ChannelAdapter {
         if (status === 401 || status === 403 || status === 409) {
           throw new UserFacingError(terminalMessage(status));
         }
-        if (this.signal.aborted) throw new Error("连接已中止，Telegram 适配器无法启动");
-        // 网络/传输层错误（fetch failed、DNS、超时）转用户可读文案
+        if (this.signal.aborted) throw new Error("接続が中止されたため、Telegram アダプターを起動できません");
+        // 网络/传输层错误（fetch failed、DNS、タイムアウト）转用户可读文案
         const transient = asError(error);
         const networkish = /fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|network/i.test(transient.message);
         this.ctx.onError(
           networkish
-            ? new UserFacingError("无法连接 Telegram API（网络错误）。请检查本机网络对 api.telegram.org 的可达性，连接将自动重试。")
+            ? new UserFacingError("Telegram API に接続できません（ネットワークエラー）。api.telegram.org への到達性を確認してください。接続は自動で再試行されます。")
             : transient,
         );
         try {
           await this.sleep(BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]);
         } catch {
-          throw new Error("连接已中止，Telegram 适配器无法启动");
+          throw new Error("接続が中止されたため、Telegram アダプターを起動できません");
         }
         attempt += 1;
       }
@@ -641,7 +641,7 @@ export class TelegramAdapter implements ChannelAdapter {
       attempt = 0;
       if (this.signal.aborted || this.fatal) return;
       if (!Array.isArray(updates)) {
-        this.ctx.log("warn", "Telegram getUpdates 返回了异常载荷，已忽略本轮结果");
+        this.ctx.log("warn", "Telegram getUpdates が異常なペイロードを返しました。このラウンドの結果を無視します");
         continue;
       }
       for (const update of updates) {
@@ -655,14 +655,14 @@ export class TelegramAdapter implements ChannelAdapter {
           await this.handleUpdate(update);
         } catch (error) {
           if (this.signal.aborted) return;
-          this.ctx.log("warn", `处理 Telegram 更新 ${updateId} 失败：${asError(error).message}`);
+          this.ctx.log("warn", `Telegram 更新 ${updateId} の処理に失敗しました：${asError(error).message}`);
         }
         this.state.cursor = updateId + 1;
         this.state.seen[String(updateId)] = Date.now();
         try {
           await this.persistState();
         } catch (error) {
-          this.ctx.log("error", `持久化 Telegram 游标失败：${asError(error).message}`);
+          this.ctx.log("error", `Telegram カーソルの永続化に失敗しました：${asError(error).message}`);
         }
       }
     }
@@ -734,9 +734,9 @@ export class TelegramAdapter implements ChannelAdapter {
 
   private async sleep(ms: number): Promise<void> {
     const signal = this.signal;
-    if (signal.aborted) throw new Error("已中止");
+    if (signal.aborted) throw new Error("中止されました");
     const { promise, reject } = Promise.withResolvers<never>();
-    const onAbort = () => reject(new Error("已中止"));
+    const onAbort = () => reject(new Error("中止されました"));
     signal.addEventListener("abort", onAbort, { once: true });
     try {
       await Promise.race([this.deps.sleep(ms), promise]);
@@ -799,7 +799,7 @@ export class TelegramAdapter implements ChannelAdapter {
   /** 进度占位编辑（8s 节流由 bridge 驱动）；幂等编辑视为成功。 */
   async editMessage(messageId: string, chatId: string, text: string): Promise<void> {
     const id = Number(messageId);
-    if (!Number.isSafeInteger(id)) throw new Error(`无效的 Telegram 消息 ID：${messageId}`);
+    if (!Number.isSafeInteger(id)) throw new Error(`無効な Telegram メッセージ ID：${messageId}`);
     const payload = {
       chat_id: chatId,
       message_id: id,
@@ -842,30 +842,30 @@ export class TelegramAdapter implements ChannelAdapter {
 
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     const token = (this.ctx.secrets.botToken ?? "").trim();
-    if (!token) return { ok: false, detail: "缺少 Bot Token：请在连接设置中填写 @BotFather 生成的 Token。" };
+    if (!token) return { ok: false, detail: "Bot Token がありません。接続設定に @BotFather が発行した Token を入力してください。" };
     if (!TOKEN_PATTERN.test(token)) {
-      return { ok: false, detail: "Bot Token 格式不正确：应为「机器人ID:密钥」（示例：123456:ABC-DEF...）。" };
+      return { ok: false, detail: "Bot Token の形式が正しくありません。「ボットID:キー」の形式です（例：123456:ABC-DEF...）。" };
     }
     try {
       const me = await this.deps.api.call("getMe", {});
       if (!isRecord(me) || int(me.id) === undefined || me.is_bot !== true) {
-        return { ok: false, detail: "该 Token 不属于任何机器人，请核对 Bot Token。" };
+        return { ok: false, detail: "この Token はどのボットにも属していません。Bot Token を確認してください。" };
       }
       const username = (str(me.username) ?? "").replace(/^@/, "");
       const webhook = await this.deps.api.call("getWebhookInfo", {});
       const url = (isRecord(webhook) ? str(webhook.url) : undefined)?.trim() ?? "";
       if (url) {
-        return { ok: false, detail: `该 Bot 已设置 Webhook（${url}），与长轮询冲突，请先执行 deleteWebhook。` };
+        return { ok: false, detail: `この Bot には Webhook（${url}）が設定されており、ポーリングと競合します。先に deleteWebhook を実行してください。` };
       }
       return {
         ok: true,
-        detail: username ? `已连接 @${username}（ID ${String(int(me.id))}）` : `已连接（ID ${String(int(me.id))}）`,
+        detail: username ? `@${username} に接続しました（ID ${String(int(me.id))}）` : `接続しました（ID ${String(int(me.id))}）`,
       };
     } catch (error) {
       if (statusOf(error) === 401) {
-        return { ok: false, detail: "Bot Token 无效或已被撤销（401），请在 @BotFather 重新获取。" };
+        return { ok: false, detail: "Bot Token が無効または失効しています（401）。@BotFather で再取得してください。" };
       }
-      return { ok: false, detail: `连接 Telegram 失败：${asError(error).message}` };
+      return { ok: false, detail: `Telegram への接続に失敗しました：${asError(error).message}` };
     }
   }
 
@@ -933,7 +933,7 @@ export class TelegramAdapter implements ChannelAdapter {
     if (waitMs > 0) await this.sleep(waitMs);
   }
 
-  /** 401/403/409：终止连接（轮询退出）并上报一次。 */
+  /** 401/403/409：终止接続（轮询退出）并上报一次。 */
   private fail(error: unknown): void {
     if (this.fatal) return;
     const status = statusOf(error);
@@ -965,7 +965,7 @@ export function createAdapter(
 
 // ---------------------------------------------------------------- definition
 
-/** 连接 schema 要求 telegram 携带 botUserId/username：botUserId 取 Token 前缀
+/** 接続 schema 要求 telegram 携带 botUserId/username：botUserId 取 Token 前缀
  *（Bot API 的 Token 结构即「机器人ID:密钥」）；username 只有 getMe 能确认，
  * 保存阶段写入占位值，适配器每次 start 都以 getMe 的实际 username 做提及判定。 */
 export function configureTelegram(fields: Record<string, string>): ConfiguredFields {
@@ -976,12 +976,12 @@ export function configureTelegram(fields: Record<string, string>): ConfiguredFie
   const botUserId = separator > 0 ? token.slice(0, separator) : "";
   if (!/^\d{5,20}$/.test(botUserId)) {
     throw new UserFacingError(
-      "Bot Token 格式不正确：应为「机器人ID:密钥」（示例：123456:ABC-DEF...）。请从 @BotFather 复制完整 Token。",
+      "Bot Token の形式が正しくありません。「ボットID:キー」の形式です（例：123456:ABC-DEF...）。@BotFather から完全な Token をコピーしてください。",
     );
   }
   const username = str(config.username) ?? "";
   if (username && !/^[A-Za-z0-9_]{4,64}$/.test(username)) {
-    throw new UserFacingError("Telegram 用户名格式不正确：应为 4-64 位字母、数字或下划线。");
+    throw new UserFacingError("Telegram ユーザー名の形式が正しくありません。4-64文字の英数字またはアンダースコアです。");
   }
   return {
     config: { ...config, botUserId, username: username || "telegram_bot" },

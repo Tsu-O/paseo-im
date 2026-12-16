@@ -9,7 +9,7 @@ const ATTRIBUTED_BODY_STRING_TAG = 0x2b; // '+': inline NSString payload follows
 // Attachment-only messages carry U+FFFC (object replacement character) instead
 // of text. The channel is text-only, so such runs must keep normalizing to null.
 const OBJECT_REPLACEMENT_CHARACTER = "\ufffc";
-/** 单段文本长度的硬上限：iMessage 正文远小于此，防御性拒绝伪造的大长度。 */
+/** 单段文本长度的硬上限：iMessage 正文远小于此，防御性拒否伪造的大长度。 */
 const MAX_TYPEDSTREAM_RUN_BYTES = 1 << 20;
 
 // Apple NXTypedStream integer encoding: a signed byte is a literal length,

@@ -79,7 +79,7 @@ async function filesToMedia(
         ...(file.name || file.title ? { name: file.name ?? file.title } : {}),
       });
     } catch (error) {
-      deps.logWarn?.(`Slack 附件下载失败（${(error as Error).message}），已跳过该附件`);
+      deps.logWarn?.(`Slack 添付ファイルのダウンロードに失敗しました（${(error as Error).message}）。この添付をスキップします`);
     }
   }
   return media;

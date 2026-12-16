@@ -1,4 +1,4 @@
-/** iMessage 渠道适配器测试：全部走注入的假传输（runSql/runOsa），
+/** iMessage 渠道适配器テスト：全部走注入的假传输（runSql/runOsa），
  * 不触真实 sqlite3/osascript，无网络、无真实定时等待——
  * 用 SqlGate 的调用信号 + stop() 的完成屏障保证确定性。 */
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ const SETTINGS: ImSettings = {
 
 const CONNECTION: ImessageConnection = {
   id: "b7c1d0e2-1111-4222-8333-444455556666",
-  name: "iMessage 测试",
+  name: "iMessage テスト",
   channel: "imessage",
   enabled: true,
   target: null,
@@ -52,7 +52,7 @@ const CONNECTION: ImessageConnection = {
 type SqlRow = Record<string, unknown>;
 
 /** runSql 调用栅栏：`await gate.call(k)` 在第 k 次 runSql 发生时 resolve。
- * 适配器只在上一轮轮询（含状态持久化）完全结束后才发起下一次调用，
+ * 适配器只在上一轮轮询（含状態持久化）完全结束后才发起下一次调用，
  * 因此「第 k 次调用已发生」即证明第 k-1 轮已完成。 */
 class SqlGate {
   #count = 0;
@@ -234,7 +234,7 @@ test("testConnection：db 与 Messages 自动化均可用 → ok", async () => {
   assert.ok(h.adapter.testConnection, "testConnection 应当实现");
   const result = await asDarwin(() => h.adapter.testConnection!());
   assert.equal(result.ok, true);
-  assert.match(result.detail ?? "", /可用/);
+  assert.match(result.detail ?? "", /利用できます/);
   assert.ok(h.sent[0].includes('tell application "Messages" to get name'));
 });
 
@@ -248,7 +248,7 @@ test("testConnection：Messages 自动化不可用 → ok=false 中文提示", a
   assert.ok(h.adapter.testConnection, "testConnection 应当实现");
   const result = await asDarwin(() => h.adapter.testConnection!());
   assert.equal(result.ok, false);
-  assert.match(result.detail ?? "", /自动化/);
+  assert.match(result.detail ?? "", /自動化/);
 });
 
 test("testConnection：非 macOS → ok=false 中文提示", async () => {
@@ -256,7 +256,7 @@ test("testConnection：非 macOS → ok=false 中文提示", async () => {
   assert.ok(h.adapter.testConnection, "testConnection 应当实现");
   const result = await h.adapter.testConnection();
   assert.equal(result.ok, false);
-  assert.match(result.detail ?? "", /仅支持 macOS/);
+  assert.match(result.detail ?? "", /macOS のみ対応/);
   assert.equal(h.queries.length, 0);
 });
 
@@ -269,7 +269,7 @@ test("非 macOS：checkPlatform 抛 UserFacingError（中文提示）", () => {
       definition.checkPlatform?.();
       assert.fail("应当抛出");
     } catch (error) {
-      assert.match((error as Error).message, /仅支持 macOS/);
+      assert.match((error as Error).message, /macOS のみ対応/);
     }
   } finally {
     Object.defineProperty(process, "platform", { value: original, configurable: true });
@@ -286,7 +286,7 @@ test("checkPlatform 在 darwin 放行", () => {
   }
 });
 
-test("非 macOS：start 拒绝启动且不触达传输层", async () => {
+test("非 macOS：start 拒否启动且不触达传输层", async () => {
   const h = createHarness({ pollBatches: [] });
   const original = process.platform;
   Object.defineProperty(process, "platform", { value: "linux", configurable: true });
@@ -346,16 +346,16 @@ test("typedstream：0x81 两字节长度（32KB-64KB 长文本）解码", () => 
   assert.equal(message?.text, text);
 });
 
-test("typedstream：宣称长度越界/超上限 → 拒绝解码", () => {
+test("typedstream：宣称长度越界/超上限 → 拒否解码", () => {
   const prefix = Buffer.concat([
     Buffer.from([0x04, 0x0b, 0x01, 0x00]),
     Buffer.from("NSString", "utf8"),
     Buffer.from([0x2b, 0x81]),
   ]);
-  // 宣称 65,535 字节但负载只有 4 字节 → 越界拒绝
+  // 宣称 65,535 字节但负载只有 4 字节 → 越界拒否
   const overBoundary = Buffer.concat([prefix, Buffer.from([0xff, 0xff, 1, 2, 3, 4])]);
   assert.equal(decodeAttributedBodyText(overBoundary), null);
-  // 宣称长度合法但内容不是合法 UTF-8 → 拒绝
+  // 宣称长度合法但内容不是合法 UTF-8 → 拒否
   const badUtf8 = Buffer.concat([prefix, Buffer.from([0x03, 0x00, 0xff, 0xfe, 0xfd])]);
   assert.equal(decodeAttributedBodyText(badUtf8), null);
 });
@@ -425,7 +425,7 @@ test("sendText：无可用 iMessage 服务 → 中文可执行提示", async () 
     () => h.adapter.sendText({ chatId: "+8613800000000", text: "hi" }),
     (error: unknown) => {
       assert.ok(error instanceof UserFacingError);
-      assert.match(error.message, /iMessage 服务/);
+      assert.match(error.message, /iMessage サービス/);
       return true;
     },
   );
@@ -466,7 +466,7 @@ test("sendText：自动化权限错误 → 中文可执行提示", async () => {
     () => h.adapter.sendText({ chatId: "+8613800000000", text: "hi" }),
     (error: unknown) => {
       assert.ok(error instanceof UserFacingError);
-      assert.match(error.message, /自动化/);
+      assert.match(error.message, /自動化/);
       return true;
     },
   );
@@ -481,7 +481,7 @@ test("启动错误：数据库权限 → 完全磁盘访问提示", async () => 
     () => asDarwin(() => h.adapter.start()),
     (error: unknown) => {
       assert.ok(error instanceof UserFacingError);
-      assert.match(error.message, /完全磁盘访问/);
+      assert.match(error.message, /フルディスクアクセス/);
       return true;
     },
   );
@@ -493,7 +493,7 @@ test("启动错误：其他数据库故障 → 中文提示", async () => {
     () => asDarwin(() => h.adapter.start()),
     (error: unknown) => {
       assert.ok(error instanceof UserFacingError);
-      assert.match(error.message, /无法读取 iMessage 数据库/);
+      assert.match(error.message, /読み取れません/);
       return true;
     },
   );
@@ -505,7 +505,7 @@ test("启动错误：游标初始化失败 → 中文提示", async () => {
     () => asDarwin(() => h.adapter.start()),
     (error: unknown) => {
       assert.ok(error instanceof UserFacingError);
-      assert.match(error.message, /游标/);
+      assert.match(error.message, /カーソル/);
       return true;
     },
   );

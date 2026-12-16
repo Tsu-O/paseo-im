@@ -141,7 +141,7 @@ async function makeCtx(overrides: Partial<AdapterContext<DingTalkConnection>> = 
     config: {
       channel: "dingtalk",
       id: CONNECTION_ID,
-      name: "钉钉测试",
+      name: "DingTalkテスト",
       enabled: true,
       target: null,
       policy: {
@@ -202,7 +202,7 @@ function cleanup(...dirs: string[]): () => Promise<void> {
 async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<void> {
   const start = Date.now();
   while (!predicate()) {
-    if (Date.now() - start > timeoutMs) throw new Error("waitFor 超时");
+    if (Date.now() - start > timeoutMs) throw new Error("waitFor タイムアウト");
     await delay(5);
   }
 }
@@ -265,7 +265,7 @@ async function deliver(dw: FakeDw, frame: DingTalkFrame, messageId = "cb-1"): Pr
 
 // ---------------------------------------------------------------- definition
 
-test("definition 暴露钉钉能力并按 SECRET_KEYS 拆分 configure", async (t) => {
+test("definition 暴露DingTalk能力并按 SECRET_KEYS 拆分 configure", async (t) => {
   assert.equal(definition.channel, "dingtalk");
   const env = await makeCtx();
   t.after(cleanup(env.dataDir, env.mediaDir));
@@ -495,13 +495,13 @@ test("回调帧 ack success 并进入 onMessage", async (t) => {
 
 // ---------------------------------------------------------------- sendText
 
-test("状态文件损坏时重置空状态并告警，消息仍投递", async (t) => {
+test("状態文件损坏时重置空状態并告警，消息仍投递", async (t) => {
   const harness = await makeHarness();
   t.after(cleanup(harness.dataDir, harness.mediaDir));
   t.after(() => harness.adapter.stop());
   await writeFile(join(harness.dataDir, "dingtalk-state.json"), "{ 损坏的 JSON", "utf8");
   await harness.adapter.start();
-  assert.ok(harness.logs.some((entry) => entry.includes("状态文件损坏")), "应记录损坏告警");
+  assert.ok(harness.logs.some((entry) => entry.includes("状態文件损坏")), "应记录损坏告警");
   await deliver(harness.dw, baseFrame());
   await harness.adapter.settle();
   assert.equal(harness.messages.length, 1, "重置后消息不应被误判为已见过");
@@ -670,7 +670,7 @@ test("start 缺少凭据抛 UserFacingError", async (t) => {
   assert.equal(dw.state.connectCalls, 0);
 });
 
-test("start 连接失败走 onError 并按退避重连直到成功", async (t) => {
+test("start 接続失败走 onError 并按退避重连直到成功", async (t) => {
   const harness = await makeHarness();
   t.after(cleanup(harness.dataDir, harness.mediaDir));
   t.after(() => harness.adapter.stop());
@@ -704,7 +704,7 @@ test("掉线由监视器重连，stop 清理 socket 与定时器", async (t) => 
   assert.equal(harness.messages.length, 0);
 });
 
-test("connect 同步 resolve 但 socket 未就绪时等待，不堆积连接", async (t) => {
+test("connect 同步 resolve 但 socket 未準備完了时等待，不堆积接続", async (t) => {
   const dw = fakeDw();
   // 模拟真实 SDK：connect() 先返回，socket 稍后才 open。
   dw.client.connect = async () => {
@@ -728,14 +728,14 @@ test("connect 同步 resolve 但 socket 未就绪时等待，不堆积连接", a
   t.after(() => harness.adapter.stop());
   await harness.adapter.start();
   // start 的 connect 已返回但 socket 未 open；ensureConnected 应停在等待函数上，
-  // 而不是立刻重入 connect 造成连接风暴。
+  // 而不是立刻重入 connect 造成接続风暴。
   await delay(30);
-  assert.equal(dw.state.connectCalls, 2, "等待就绪期间不应重复 connect");
-  assert.ok(waitCalls >= 1, "应经由等待函数确认 socket 就绪");
+  assert.equal(dw.state.connectCalls, 2, "等待準備完了期间不应重复 connect");
+  assert.ok(waitCalls >= 1, "应经由等待函数确认 socket 準備完了");
   dw.state.connected = true;
   release();
   await delay(20);
-  assert.equal(dw.state.connectCalls, 2, "就绪后不应再 connect");
+  assert.equal(dw.state.connectCalls, 2, "準備完了后不应再 connect");
 });
 
 // ---------------------------------------------------------------- AI Card
@@ -773,7 +773,7 @@ test("AI 卡片流：create/append/finish 调用序列与渲染", async (t) => {
   const finishStream = bodyRecord(harness.restCalls.filter((call) => call.path === "v1.0/card/streaming")[2]?.body);
   assert.equal(finishStream.isFinalize, true);
   const finalize = harness.restCalls.find((call) => call.path === "v1.0/card/instances");
-  assert.ok(finalize, "未收口卡片状态");
+  assert.ok(finalize, "未收口卡片状態");
   assert.equal(finalize.method, "PUT");
   const finalizeBody = bodyRecord(finalize.body);
   assert.equal(field(field(finalizeBody, "cardData"), "cardParamMap").flowStatus, "3");
@@ -811,7 +811,7 @@ test("AI 卡片创建失败降级：streamStart 不抛错，finish 直接 sendTe
   assert.ok(webhook, "最终回复未发送");
   assert.equal(sentText(webhook.body), "最终答案");
   assert.equal(result.messageId, undefined);
-  await assert.rejects(harness.adapter.streamAppend("missing", "x"), /未知的钉钉卡片流/);
+  await assert.rejects(harness.adapter.streamAppend("missing", "x"), /不明的DingTalk卡片流/);
 });
 
 test("AI 卡片收口失败不残留流记录（finally 清理）", async (t) => {
@@ -832,8 +832,8 @@ test("AI 卡片收口失败不残留流记录（finally 清理）", async (t) =>
 
   const { streamId } = await harness.adapter.streamStart("cidGRP0001");
   await assert.rejects(harness.adapter.streamFinish(streamId, "完成"), /收口失败/);
-  // 流记录已被 finally 清理：再次 finish 视为未知流，而非复活旧卡片。
-  await assert.rejects(harness.adapter.streamFinish(streamId, "重试"), /未知的钉钉卡片流/);
+  // 流记录已被 finally 清理：再次 finish 视为不明流，而非复活旧卡片。
+  await assert.rejects(harness.adapter.streamFinish(streamId, "重试"), /不明的DingTalk卡片流/);
 });
 
 test("卡片请求业务码 403 同样退避重试一次", async (t) => {
@@ -845,7 +845,7 @@ test("卡片请求业务码 403 同样退避重试一次", async (t) => {
         cardCreates += 1;
         if (cardCreates === 1) {
           // 生产 rest 层对 errcode≠0 抛 DingTalkApiError（providerCode=errcode）。
-          throw new DingTalkApiError("钉钉服务拒绝了请求：flow status reject。", {
+          throw new DingTalkApiError("DingTalk服务拒否了请求：flow status reject。", {
             status: 200,
             providerCode: 403,
           });
@@ -873,11 +873,11 @@ test("testConnection 校验凭据", async (t) => {
   const harness = await makeHarness();
   t.after(cleanup(harness.dataDir, harness.mediaDir));
   t.after(() => harness.adapter.stop());
-  assert.deepEqual(await harness.adapter.testConnection(), { ok: true, detail: "钉钉凭据校验通过。" });
+  assert.deepEqual(await harness.adapter.testConnection(), { ok: true, detail: "DingTalk凭据校验通過。" });
 
   const broken = await makeHarness({
     rest: async () => {
-      throw new DingTalkApiError("钉钉服务请求失败（HTTP 403）。", { status: 403 });
+      throw new DingTalkApiError("DingTalk服务请求失败（HTTP 403）。", { status: 403 });
     },
   });
   t.after(cleanup(broken.dataDir, broken.mediaDir));

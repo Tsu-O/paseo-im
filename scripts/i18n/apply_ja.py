@@ -13,7 +13,7 @@ MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ja_map.json")
 
 def target_files():
     files = set()
-    for pat in ["server/channels/discord/**/*.ts","server/*.ts","client/*.tsx","client/*.ts","index.client.tsx","index.server.ts","shared/**/*.ts"]:
+    for pat in ["server/channels/**/*.ts","server/*.ts","client/*.tsx","client/*.ts","index.client.tsx","index.server.ts","shared/**/*.ts","tests/channels/**/*.ts"]:
         files.update(glob.glob(os.path.join(ROOT, pat), recursive=True))
     return sorted(files)
 

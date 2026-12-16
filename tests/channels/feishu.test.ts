@@ -1,4 +1,4 @@
-/** 飞书渠道适配器测试：全部走注入的 fake 传输（LarkClientLike / WS / dispatcher），
+/** Feishu渠道适配器テスト：全部走注入的 fake 传输（LarkClientLike / WS / dispatcher），
  * 不触真实 SDK 与网络，无真实定时等待——重连用注入的 1ms 退避 + 短 sleep。 */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -37,7 +37,7 @@ const SETTINGS: ImSettings = {
 
 const CONNECTION: FeishuConnection = {
   id: "c1d2e3f4-1111-4222-8333-444455556666",
-  name: "飞书测试",
+  name: "Feishuテスト",
   channel: "feishu",
   enabled: true,
   target: null,
@@ -242,7 +242,7 @@ interface HarnessOptions {
   dataDir?: string;
   signal?: AbortSignal;
   reconnectDelaysMs?: number[];
-  /** 覆盖默认 deps（如注入 createWSClient 以驱动重连路径）。 */
+  /** 覆盖デフォルト deps（如注入 createWSClient 以驱动重连路径）。 */
   depsOverride?: Partial<FeishuAdapterDeps>;
 }
 
@@ -350,7 +350,7 @@ test("definition：渠道与能力（卡片流式进度、4 000 字分块）", a
   assert.equal(adapter.remembersOwnMessages, true);
 });
 
-test("configure：必填校验、机密拆分、trim 与 domain 默认/校验", () => {
+test("configure：必填校验、机密拆分、trim 与 domain デフォルト/校验", () => {
   const configured = definition.configure({
     appId: " cli_x1 ",
     appSecret: " s3cret ",
@@ -387,12 +387,12 @@ test("start：凭据无效（bot info 业务码非 0）抛凭据错误", async (
   });
 });
 
-test("start：bot info 网络失败抛连接错误", async () => {
+test("start：bot info 网络失败抛接続错误", async () => {
   const harness = await createHarness();
   harness.lark.botInfoError = new Error("ECONNREFUSED");
   await assert.rejects(harness.adapter.start(), (error: unknown) => {
     assert.ok(error instanceof UserFacingError);
-    assert.match(error.message, /无法连接飞书服务/);
+    assert.match(error.message, /无法接続Feishu服务/);
     return true;
   });
 });
@@ -465,7 +465,7 @@ test("normalize：回复机器人消息 → replyToBot（own 集与 message.get 
   assert.equal(harness.received[2]?.trigger.replyToBot, false);
 });
 
-test("normalize：同一 message_id 去重只投递一次；重启后状态文件继续去重", async () => {
+test("normalize：同一 message_id 去重只投递一次；重启后状態文件继续去重", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "feishu-test-"));
   const first = await createHarness({ dataDir });
   await first.adapter.start();
@@ -583,7 +583,7 @@ test("sendText：按 4 000 字分块，p2p 用 open_id、群用 chat_id", async 
   assert.equal(harness.lark.creates[4]?.receive_id, "on_bob_union");
 });
 
-test("normalize：bot open_id 未知时群 @ 按 mentions.length>0 降级判定", async () => {
+test("normalize：bot open_id 不明时群 @ 按 mentions.length>0 降级判定", async () => {
   const harness = await createHarness();
   harness.lark.botInfo = { code: 0, bot: { app_name: "Paseo 机器人" } }; // 无 open_id
   await harness.adapter.start();
@@ -647,7 +647,7 @@ test("流式进度：cardkit 卡片创建 → 发送卡片消息 → append/fini
   await harness.adapter.start();
   const { streamId } = await harness.adapter.streamStart!("oc_group1");
   assert.equal(harness.lark.cardCreates.length, 1);
-  assert.equal(cardContent(harness.lark.cardCreates[0]), "⏳ 正在处理…");
+  assert.equal(cardContent(harness.lark.cardCreates[0]), "⏳ 処理中…");
   assert.equal(harness.lark.creates[0]?.msg_type, "card");
   assert.deepEqual(JSON.parse(harness.lark.creates[0]?.content ?? "{}"), {
     type: "card",
@@ -726,7 +726,7 @@ test("sendMedia：图片上传 → image_key → 图片消息；caption 追加�
   assert.ok(result.messageId);
 });
 
-test("sendMedia：文件超 30MB 拒绝发送", async () => {
+test("sendMedia：文件超 30MB 拒否发送", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   const bigPath = join(harness.dataDir, "big.bin");
@@ -738,7 +738,7 @@ test("sendMedia：文件超 30MB 拒绝发送", async () => {
   assert.equal(harness.lark.creates.length, 0);
 });
 
-test("addReaction：emoji 映射为飞书 emoji_type", async () => {
+test("addReaction：emoji 映射为Feishu emoji_type", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   await harness.adapter.addReaction!("om_msg1", "oc_group1", "👍");
@@ -793,7 +793,7 @@ test("重连：WS onError 走退避重启、重建 WSClient 实例并关闭旧�
   await harness.adapter.start();
   assert.equal(clients.length, 1, `clients=${clients.length} logs=${JSON.stringify(harness.logs)}`);
   assert.equal(clients[0]!.starts, 1);
-  hooks.onError?.(new Error("连接已断开"));
+  hooks.onError?.(new Error("接続已断开"));
   const deadline = Date.now() + 1_000;
   while (clients.length < 2) {
     if (Date.now() > deadline) throw new Error("重连未创建新 WSClient 实例");
@@ -804,7 +804,7 @@ test("重连：WS onError 走退避重启、重建 WSClient 实例并关闭旧�
   assert.equal(clients[0]!.closes, 1, "旧实例应显式关闭，阻断其内部自动重连");
   assert.equal(clients[1]!.starts, 1);
   assert.match(harness.logs.join("\n"), /重连/);
-  assert.equal(harness.errors.some((error) => error.message === "连接已断开"), true);
+  assert.equal(harness.errors.some((error) => error.message === "接続已断开"), true);
   hooks.onReady?.();
 });
 
@@ -819,7 +819,7 @@ test("abort：信号中止即清理 WS，后续事件不再投递", async () => 
   assert.equal(harness.received.length, 0);
 });
 
-test("状态文件：own 消息 id 持久化，供重启后 replyToBot 判定", async () => {
+test("状態文件：own 消息 id 持久化，供重启后 replyToBot 判定", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   await harness.adapter.sendText({ chatId: "oc_group1", text: "会被记住" });

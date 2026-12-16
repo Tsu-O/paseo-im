@@ -42,7 +42,7 @@ function makeConnection(overrides: Partial<WecomAppConnection> = {}): WecomAppCo
   return {
     id: CONNECTION_ID,
     channel: "wecom-app",
-    name: "测试企微应用",
+    name: "テスト企微应用",
     enabled: true,
     target: null,
     policy: emptyPolicy(),
@@ -119,7 +119,7 @@ async function startUpstream(): Promise<Upstream> {
       return;
     }
     if (url.pathname === "/media/slow.png") {
-      // 永不响应：客户端超时中止时连接被销毁（pic_url 超时降级用例）。
+      // 永不响应：客户端タイムアウト中止时接続被销毁（pic_url タイムアウト降级用例）。
       req.on("close", () => res.destroy());
       return;
     }
@@ -300,7 +300,7 @@ test("configure 校验必填字段并拆分机密、派生 callbackSecret", () =
 test("start 校验凭据：缺回调基址、缺 Secret、坏 EncodingAESKey 均报 UserFacingError", async (t) => {
   const cases: { secrets?: Record<string, string>; overrides?: Partial<WecomAppConnection>; match: RegExp }[] = [
     { overrides: { callbackBaseUrl: undefined }, match: /公网可达的回调基址/ },
-    { secrets: { token: TOKEN, encodingAESKey: AES_KEY }, match: /缺少应用 Secret/ },
+    { secrets: { token: TOKEN, encodingAESKey: AES_KEY }, match: /缺少アプリ Secret/ },
     { secrets: { secret: "s", token: TOKEN, encodingAESKey: "bad" }, match: /EncodingAESKey 不合法/ },
   ];
   for (const testCase of cases) {
@@ -338,7 +338,7 @@ test("GET URL 验证：验签解密回明明文，坏签名 401", async (t) => {
   assert.equal(bad.status, 401);
 });
 
-test("单聊文本：normalize 并通过被动回复返回引擎文本（无主动发送）", async (t) => {
+test("单聊文本：normalize 并通過被动回复返回引擎文本（无主动发送）", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
@@ -404,7 +404,7 @@ test("回复引用（quote）：replyToBot 触发且 replyTo 带引用文本", a
   await replyPayload(await pendingReply, crypto);
 });
 
-test("群聊文本：chatid 作为 chatId，超时后走主动发送（chatid + agentid + safe:0）", async (t) => {
+test("群聊文本：chatid 作为 chatId，タイムアウト后走主动发送（chatid + agentid + safe:0）", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
@@ -597,7 +597,7 @@ test("MsgId 重试去重：同一消息只 emit 一次，重试回空响应", as
   assert.equal(upstream.state.sends.length, 0);
 });
 
-test("签名不符与畸形载荷被拒绝", async (t) => {
+test("签名不符与畸形载荷被拒否", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
@@ -700,7 +700,7 @@ test("sendMedia：multipart 上传后按 media_id 发送", async (t) => {
   assert.equal(send.payload.touser, "zhangsan");
 });
 
-test("启动健康检查：瞬时失败退避重试后恢复；testConnection 反映状态", async (t) => {
+test("启动健康检查：瞬时失败退避重试后恢复；testConnection 反映状態", async (t) => {
   const upstream = await startUpstream();
   upstream.state.failToken = 3;
   t.after(() => upstream.close());
@@ -712,7 +712,7 @@ test("启动健康检查：瞬时失败退避重试后恢复；testConnection �
   const originalLog = harness.ctx.log;
   harness.ctx.log = (level, message) => {
     originalLog(level, message);
-    if (message.includes("凭据校验通过")) recovered.resolve();
+    if (message.includes("凭据校验通過")) recovered.resolve();
   };
   await harness.adapter.start();
   const failing = await harness.adapter.testConnection!();
@@ -726,7 +726,7 @@ test("启动健康检查：瞬时失败退避重试后恢复；testConnection �
   assert.equal(upstream.state.sends.length, 1);
 });
 
-test("多连接共享同一回调监听；stop 后路由移除", async (t) => {
+test("多接続共享同一回调监听；stop 后路由移除", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harnessA = await makeHarness(t, { upstreamPort: upstream.port });
@@ -750,7 +750,7 @@ test("多连接共享同一回调监听；stop 后路由移除", async (t) => {
   assert.equal(alive.status, 400); // A's route survives B's stop
 });
 
-test("图片下载挂死：超时后降级为无图文本，不静默丟消息", async (t) => {
+test("图片下载挂死：タイムアウト后降级为无图文本，不静默丟消息", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, {
@@ -773,7 +773,7 @@ test("图片下载挂死：超时后降级为无图文本，不静默丟消息",
     },
   });
   const message = await harness.nextMessage();
-  assert.equal(message.text, "[图片]", "超时降级为无图占位文本");
+  assert.equal(message.text, "[图片]", "タイムアウト降级为无图占位文本");
   assert.equal(message.media, undefined);
   assert.ok(harness.logs.some(([level, m]) => level === "warn" && m.includes("图片下载失败")));
   const response = await pending;
@@ -787,7 +787,7 @@ test("回调监听日志脱敏：callbackSecret 段不进日志", async (t) => {
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
   await harness.adapter.start();
   const joined = harness.logs.map(([level, message]) => message).join("\n");
-  assert.ok(joined.includes("企业微信应用回调已监听"));
+  assert.ok(joined.includes("WeCom アプリ回调已监听"));
   assert.ok(joined.includes("/****"), "路由密钥段应打码");
   assert.ok(!joined.includes(CALLBACK_SECRET), "日志不得包含完整 callbackSecret");
 });
@@ -840,7 +840,7 @@ test("回调监听冷端口并发 acquire 串行化：共享同一实例且无 E
   await releaseCallbackServer(port);
 });
 
-test("状态文件损坏：重置空状态并告警，入站消息照常处理", async (t) => {
+test("状態文件损坏：重置空状態并告警，入站消息照常处理", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
@@ -848,10 +848,10 @@ test("状态文件损坏：重置空状态并告警，入站消息照常处理",
   await writeFile(join(harness.dir, "data", "wecom-app-state.json"), "{{{not-json");
   await harness.adapter.start();
   assert.ok(
-    harness.logs.some(([level, m]) => level === "warn" && m.includes("状态文件损坏")),
-    `应告警状态损坏 logs=${JSON.stringify(harness.logs)}`,
+    harness.logs.some(([level, m]) => level === "warn" && m.includes("状態文件损坏")),
+    `应告警状態损坏 logs=${JSON.stringify(harness.logs)}`,
   );
-  // 去重与会话记录已重置：入站消息不被旧状态阻断。
+  // 去重与会话记录已重置：入站消息不被旧状態阻断。
   const adapter = harness.adapter as unknown as { callbackPort: number; callbackPath: string };
   const crypto = new WecomCrypto(TOKEN, AES_KEY, CORP_ID);
   const pending = postCallback({

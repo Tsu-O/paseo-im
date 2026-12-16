@@ -56,7 +56,7 @@ function dmTextUpdate(updateId: number, messageId: number, text: string): unknow
   };
 }
 
-const SUPERGROUP = { id: -1_001_234_567_890, type: "supergroup", title: "测试群" };
+const SUPERGROUP = { id: -1_001_234_567_890, type: "supergroup", title: "テスト群" };
 
 function groupMessage(extra: Record<string, unknown>): unknown {
   return {
@@ -176,7 +176,7 @@ async function makeCtx(overrides: Partial<AdapterContext<TelegramConnection>> = 
     config: {
       channel: "telegram",
       id: CONNECTION_ID,
-      name: "测试连接",
+      name: "接続テスト",
       enabled: true,
       target: null,
       policy: {
@@ -225,7 +225,7 @@ function registerConnectHandlers(recorder: Recorder): void {
     first_name: "Paseo",
   }));
   recorder.queue("getWebhookInfo", () => ({ url: "" }));
-  // 游标初始化（offset:-1）返回空；首个 25s 长轮询由各测试自行排队或挂起。
+  // 游标初始化（offset:-1）返回空；首个 25s 长轮询由各テスト自行キュー或挂起。
   recorder.queue("getUpdates", () => []);
   recorder.queue("setMyCommands", () => true);
 }
@@ -248,7 +248,7 @@ async function startConnected(
 async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<void> {
   const start = Date.now();
   while (!predicate()) {
-    if (Date.now() - start > timeoutMs) throw new Error("waitFor 超时");
+    if (Date.now() - start > timeoutMs) throw new Error("waitFor タイムアウト");
     await delay(5);
   }
 }
@@ -279,7 +279,7 @@ test("normalize：私聊文本 → dm，mention 视为已点名", async () => {
 test("normalize：群聊 /cmd@bot 命中 → command+mention，剥离 @用户名，保留 topic", async () => {
   const update = groupMessage({
     message_thread_id: 7,
-    text: "/status@paseo_test_bot 帮我查下状态",
+    text: "/status@paseo_test_bot 帮我查下状態",
     entities: [{ offset: 0, length: "/status@paseo_test_bot".length, type: "bot_command" }],
   });
   const message = await normalizeUpdate({ update_id: 101, message: update }, normalizeOptions());
@@ -287,7 +287,7 @@ test("normalize：群聊 /cmd@bot 命中 → command+mention，剥离 @用户名
   assert.equal(message.kind, "group");
   assert.equal(message.chatId, "-1001234567890");
   assert.equal(message.threadId, "7");
-  assert.equal(message.text, "/status 帮我查下状态");
+  assert.equal(message.text, "/status 帮我查下状態");
   assert.deepEqual(message.trigger, { mention: true, replyToBot: false, command: true });
 });
 
@@ -542,8 +542,8 @@ test("renderTelegramHtml：非 http 链接不生成 <a>", () => {
 });
 
 test("renderTelegramHtml：表格渲染表头（加粗）且数据行不丢列", () => {
-  const html = renderTelegramHtml("| 名称 | 数量 |\n| --- | --- |\n| 苹果 | 3 |\n| 香蕉 | 5 |");
-  assert.ok(html.includes("<b>名称 · 数量</b>"), "表头行应加粗渲染");
+  const html = renderTelegramHtml("| 名前 | 数量 |\n| --- | --- |\n| 苹果 | 3 |\n| 香蕉 | 5 |");
+  assert.ok(html.includes("<b>名前 · 数量</b>"), "表头行应加粗渲染");
   assert.ok(html.includes("苹果 · 3"), "数据行不应丢失");
   assert.ok(html.includes("香蕉 · 5"));
 });
@@ -564,7 +564,7 @@ test("start：缺 Token / Token 格式错误 → UserFacingError", async (t) => 
   const malformedAdapter = createAdapter(malformed.ctx, makeRecorder().deps);
   await assert.rejects(
     () => malformedAdapter.start(),
-    (error: unknown) => error instanceof UserFacingError && error.message.includes("格式不正确"),
+    (error: unknown) => error instanceof UserFacingError && error.message.includes("形式"),
   );
 });
 
@@ -583,7 +583,7 @@ test("start：getMe 401 → UserFacingError 提示重新获取 Token", async (t)
   assert.equal(env.errors.length, 0); // 凭据问题直接抛出，不走 onError
 });
 
-test("start：已设置 Webhook → UserFacingError 拒绝启动", async (t) => {
+test("start：已设置 Webhook → UserFacingError 拒否启动", async (t) => {
   const recorder = makeRecorder();
   recorder.queue("getMe", () => ({ id: Number(BOT_ID), is_bot: true, username: BOT_USERNAME }));
   recorder.queue("getWebhookInfo", () => ({ url: "https://example.com/hook" }));
@@ -596,7 +596,7 @@ test("start：已设置 Webhook → UserFacingError 拒绝启动", async (t) => 
   );
 });
 
-test("start：瞬时错误退避重试后成功连接", async (t) => {
+test("start：瞬时错误退避重试后成功接続", async (t) => {
   const recorder = makeRecorder();
   recorder.queue("getMe", () => {
     throw new TypeError("fetch failed");
@@ -790,7 +790,7 @@ test("sendText：429 按 retry_after 暂停该 chat 后重试；同 chat 强制 
   assert.ok(recorder.sleeps.some((ms) => ms >= 1_990), "应等待 retry_after 暂停");
   assert.ok(
     recorder.sleeps.some((ms) => ms >= 1_090),
-    "第二次发送应等待每 chat 1100ms 间隔（只约束下限，调度抖动允许超时）",
+    "第二次发送应等待每 chat 1100ms 间隔（只约束下限，调度抖动允许タイムアウト）",
   );
 });
 
@@ -880,7 +880,7 @@ test("媒体下载：重试耗尽仍失败 → 消息丢弃但游标照常推进
   await waitFor(() => env.messages.length === 1 && env.messages[0]?.text === "下一条");
   assert.equal(downloadAttempts, 3); // 1 次原始 + 2 次有界重试
   assert.deepEqual(recorder.sleeps, [1_000, 3_000]);
-  assert.ok(env.logs.some((line) => line.includes("处理 Telegram 更新 400 失败")));
+  assert.ok(env.logs.some((line) => line.includes("Telegram 更新 400 の処理に失敗")));
   // 游标推进语义不变：失败的 400 也被标记已处理
   const statePath = join(env.dataDir, "telegram-state.json");
   await waitFor(() => {
@@ -934,7 +934,7 @@ test("stop：挂起的长轮询被解除，pollLoop 退出", async (t) => {
   const recorder = makeRecorder();
   const env = await makeCtx();
   const adapter = await startConnected(t, recorder, env);
-  // 无处理器的 25s 轮询处于挂起状态
+  // 无处理器的 25s 轮询处于挂起状態
   recorder.feedPollUpdates([dmTextUpdate(302, 92, "停前处理")]);
   await waitFor(() => env.messages.length === 1);
   await adapter.stop();
@@ -955,18 +955,18 @@ test("configureTelegram：拆分机密、从 Token 前缀派生 botUserId", () =
 test("configureTelegram：缺 Token 或格式错误 → UserFacingError", () => {
   assert.throws(
     () => configureTelegram({}),
-    (error: unknown) => error instanceof UserFacingError && error.message.includes("必填"),
+    (error: unknown) => error instanceof UserFacingError && error.message.includes("未入力"),
   );
   assert.throws(
     () => configureTelegram({ botToken: "abc" }),
-    (error: unknown) => error instanceof UserFacingError && error.message.includes("格式不正确"),
+    (error: unknown) => error instanceof UserFacingError && error.message.includes("形式"),
   );
 });
 
 test("definition：渠道元数据与工厂", () => {
   assert.equal(definition.channel, "telegram");
   assert.equal(definition.configure, configureTelegram);
-  // 仅验证工厂产物形状；start() 依赖传输层，由 createAdapter 测试覆盖。
+  // 仅验证工厂产物形状；start() 依赖传输层，由 createAdapter テスト覆盖。
   const adapter = definition.create({
     connectionId: CONNECTION_ID,
     config: {} as TelegramConnection,

@@ -1,4 +1,4 @@
-/** Slack 渠道适配器测试：normalize 真实事件形状、mrkdwn 渲染与 fence-aware
+/** Slack 渠道适配器テスト：normalize 真实事件形状、mrkdwn 渲染与 fence-aware
  * 分块、Socket Mode ACK/重连、凭据错误路径、发送/流式/上传与 429 退避。
  * 全部走 fake 传输（deps 注入），无真实网络。 */
 import assert from "node:assert/strict";
@@ -96,7 +96,7 @@ async function drain(): Promise<void> {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-/** start() 含异步状态加载与 auth.test，hello 必须等 message 监听器挂上后再派发。 */
+/** start() 含异步状態加载与 auth.test，hello 必须等 message 监听器挂上后再派发。 */
 async function startWithSocket(adapter: SlackAdapter, socket: FakeSocket): Promise<void> {
   const pending = adapter.start();
   await waitFor(() => socket.listenerCount("message") > 0);
@@ -108,7 +108,7 @@ function slackConfig(overrides: Partial<SlackConnection> = {}): SlackConnection 
   return {
     id: UUID,
     channel: "slack",
-    name: "测试连接",
+    name: "接続テスト",
     enabled: true,
     target: null,
     policy: {
@@ -176,12 +176,12 @@ async function waitFor(condition: () => boolean, timeoutMs = 3_000): Promise<voi
   const started = Date.now();
   for (;;) {
     if (condition()) return;
-    if (Date.now() - started > timeoutMs) throw new Error("waitFor 超时");
+    if (Date.now() - started > timeoutMs) throw new Error("waitFor タイムアウト");
     await drain();
   }
 }
 
-/** 已完成 auth.test 的默认 REST 响应表。 */
+/** 已完成 auth.test 的デフォルト REST 响应表。 */
 function defaultRestHandler(
   overrides: Record<string, (call: RestCall, index: number) => unknown> = {},
 ) {
@@ -190,7 +190,7 @@ function defaultRestHandler(
     if (override) return override(call, index);
     switch (call.method) {
       case "auth.test":
-        return { ok: true, team_id: TEAM_ID, user_id: BOT_USER_ID, team: "测试工作区" };
+        return { ok: true, team_id: TEAM_ID, user_id: BOT_USER_ID, team: "テストワークスペース" };
       case "apps.connections.open":
         return { ok: true, url: WSS_URL };
       case "conversations.history":
@@ -544,13 +544,13 @@ test("start：auth.test invalid_auth → UserFacingError", async () => {
   }
 });
 
-test("start：auth.test 身份与连接配置不一致 → UserFacingError", async () => {
+test("start：auth.test 身份与接続配置不一致 → UserFacingError", async () => {
   const harness = makeHarness();
   try {
     const { rest } = fakeRest(() => ({ ok: true, team_id: "T0OTHER9", user_id: BOT_USER_ID }));
     await assert.rejects(
       () => createAdapter(harness.ctx, { ...stubDeps(harness.ctx), rest }).start(),
-      /不一致/,
+      /一致しません/,
     );
   } finally {
     harness.cleanup();
@@ -611,7 +611,7 @@ test("start：瞬时错误走 onError 退避重试，abort 后退出", async () 
   }
 });
 
-test("Socket Mode：hello 就绪、ACK、事件投递、replyToBot、去重持久化、disconnect→close(4000)", async () => {
+test("Socket Mode：hello 準備完了、ACK、事件投递、replyToBot、去重持久化、disconnect→close(4000)", async () => {
   const harness = makeHarness();
   const socket = new FakeSocket();
   const { calls, rest } = fakeRest(defaultRestHandler());
@@ -637,11 +637,11 @@ test("Socket Mode：hello 就绪、ACK、事件投递、replyToBot、去重持�
     assert.equal(message.replyTo?.text, "父消息内容");
     assert.ok(calls.some((call) => call.method === "conversations.history"));
 
-    // 同一 event_id 重复投递只处理一次，状态已落盘
+    // 同一 event_id 重复投递只处理一次，状態已落盘
     socket.emitJson({ type: "events_api", envelope_id: "env2", payload: appMentionPayload({ thread_ts: "1700000000.000100", text: "<@UBOT01> 继续", ts: "1700000005.000300" }) });
     await drain();
     assert.equal(harness.emitted.length, 1);
-    // 状态写入经 WriteChain 异步落盘，等待文件出现
+    // 状態写入经 WriteChain 异步落盘，等待文件出现
     const statePath = `${harness.dataDir}/slack-state.json`;
     await waitFor(() => existsSync(statePath));
     const stateFile = readFileSync(statePath, "utf8");
@@ -675,7 +675,7 @@ test("Socket Mode：断开后按退避重连并恢复收发", async () => {
   try {
     adapter = createAdapter(harness.ctx, {
       rest,
-      openSocket: () => sockets.shift() ?? (() => { throw new Error("无可用测试 socket"); })(),
+      openSocket: () => sockets.shift() ?? (() => { throw new Error("无可用テスト socket"); })(),
       downloadFile: async () => "",
       uploadBytes: async () => ({ status: 200 }),
     });
@@ -684,7 +684,7 @@ test("Socket Mode：断开后按退避重连并恢复收发", async () => {
     socket1.emit("close", { code: 1006 });
     await waitFor(() => harness.errors.length >= 1);
     await waitFor(() => calls.filter((call) => call.method === "apps.connections.open").length >= 2, 5_000);
-    // sock2 由 helloSocket 自动 hello；就绪后再次可收事件
+    // sock2 由 helloSocket 自动 hello；準備完了后再次可收事件
     socket2.emitJson({
       type: "events_api",
       envelope_id: "env10",
@@ -780,7 +780,7 @@ test("stream：startStream → appendStream 增量 → stopStream 终稿", async
     assert.equal(stops[0].body.ts, "1700000099.000100");
     assert.equal(stops[0].body.markdown_text, "第一段第二段*终稿*");
     assert.equal(done.messageId, "1700000099.000100");
-    await assert.rejects(() => adapter.streamAppend(streamId, "再来"), /不存在/);
+    await assert.rejects(() => adapter.streamAppend(streamId, "再来"), /存在しない/);
   } finally {
     harness.cleanup();
   }
@@ -930,7 +930,7 @@ test("testConnection：auth.test 结果映射", async () => {
   try {
     const { rest } = fakeRest(defaultRestHandler());
     const adapter = createAdapter(harness.ctx, { ...stubDeps(harness.ctx), rest });
-    assert.deepEqual(await adapter.testConnection(), { ok: true, detail: `Slack 工作区 测试工作区 凭据有效` });
+    assert.deepEqual(await adapter.testConnection(), { ok: true, detail: `Slack ワークスペース テストワークスペース の認証情報は有効です` });
 
     const failing = fakeRest(() => new SlackApiError("auth.test 调用失败（invalid_auth）", { providerCode: "invalid_auth" }));
     const bad = createAdapter(harness.ctx, { ...stubDeps(harness.ctx), rest: failing.rest });
@@ -1017,13 +1017,13 @@ test("URL 安全校验：Socket Mode 必须 wss，文件必须 files.slack.com",
   assert.throws(() => validateSocketUrl("https://wss-primary.slack.com/x"), /wss/);
   assert.throws(() => validateSocketUrl("not-a-url"), /Socket Mode/);
   assert.equal(validateSocketUrl("wss://wss-primary.slack.com/x?token=1"), "wss://wss-primary.slack.com/x?token=1");
-  assert.throws(() => validateHttpsFileUrl("http://files.slack.com/files-pri/T-F/a", "文件下载"), /files\.slack\.com/);
-  assert.throws(() => validateHttpsFileUrl("https://evil.example/files-pri/T-F/a", "文件下载"), /files\.slack\.com/);
-  assert.throws(() => validateHttpsFileUrl("https://files.slack.com:8443/a", "文件下载"), /files\.slack\.com/);
-  assert.ok(validateHttpsFileUrl("https://files.slack.com/files-pri/T-F/a.pdf", "文件下载").pathname);
+  assert.throws(() => validateHttpsFileUrl("http://files.slack.com/files-pri/T-F/a", "ファイルダウンロード"), /files\.slack\.com/);
+  assert.throws(() => validateHttpsFileUrl("https://evil.example/files-pri/T-F/a", "ファイルダウンロード"), /files\.slack\.com/);
+  assert.throws(() => validateHttpsFileUrl("https://files.slack.com:8443/a", "ファイルダウンロード"), /files\.slack\.com/);
+  assert.ok(validateHttpsFileUrl("https://files.slack.com/files-pri/T-F/a.pdf", "ファイルダウンロード").pathname);
 });
 
-test("文件下载：fetch 带 redirect:error，file_id 异常字符被清洗进文件名", async () => {
+test("ファイルダウンロード：fetch 带 redirect:error，file_id 异常字符被清洗进文件名", async () => {
   const dir = mkdtempSync(join(tmpdir(), "paseo-slack-dl-"));
   const fetchCalls: { input: unknown; init: RequestInit }[] = [];
   mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
@@ -1063,7 +1063,7 @@ test("socketEventData：string/Buffer/包裹对象", () => {
   assert.equal(socketEventData({ data: 42 }), null);
 });
 
-test("状态文件：重启后 seen 事件去重仍生效", async () => {
+test("状態文件：重启后 seen 事件去重仍生效", async () => {
   const harness = makeHarness();
   const { rest } = fakeRest(defaultRestHandler());
   const socket = new FakeSocket();

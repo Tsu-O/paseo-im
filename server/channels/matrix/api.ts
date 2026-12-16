@@ -110,7 +110,7 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
     body?: unknown,
     signal?: AbortSignal,
   ): Promise<Record<string, unknown>> => {
-    if (!base) throw new UserFacingError("Homeserver 地址无效，请填写形如 https://matrix.example.org 的地址。");
+    if (!base) throw new UserFacingError("Homeserver アドレスが無効です。https://matrix.example.org のようなアドレスを入力してください。");
     const token = options.token();
     const headers: Record<string, string> = { accept: "application/json" };
     if (token) headers.authorization = `Bearer ${token}`;
@@ -125,12 +125,12 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
     }).catch((cause: unknown) => {
       const name = cause instanceof Error ? cause.name : "";
       if (name === "AbortError" || name === "TimeoutError") throw abortReason(signal);
-      throw new MatrixApiError(`Matrix 网络请求失败：${String(cause)}`);
+      throw new MatrixApiError(`Matrix ネットワークリクエストに失敗しました：${String(cause)}`);
     });
     if (!response.ok) {
       const { errcode, error } = await readErrorBody(response);
       const detail = [errcode, error].filter(Boolean).join(": ");
-      throw new MatrixApiError(`Matrix 请求失败（HTTP ${response.status}${detail ? `，${detail}` : ""}）`, {
+      throw new MatrixApiError(`Matrix リクエストに失敗しました（HTTP ${response.status}${detail ? `：${detail}` : ""}）`, {
         status: response.status,
         errcode,
       });
@@ -157,26 +157,26 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
       }).catch((cause: unknown) => {
         const name = cause instanceof Error ? cause.name : "";
         if (name === "AbortError" || name === "TimeoutError") throw abortReason(signal);
-        throw new MatrixApiError(`Matrix 媒体下载失败：${String(cause)}`);
+        throw new MatrixApiError(`Matrix メディアダウンロードに失敗しました：${String(cause)}`);
       });
       if (response.status >= 300 && response.status < 400) {
         await response.body?.cancel().catch(() => {});
         if (hop >= MAX_MEDIA_REDIRECTS) {
-          throw new MatrixApiError(`Matrix 媒体下载重定向超过 ${MAX_MEDIA_REDIRECTS} 跳上限`);
+          throw new MatrixApiError(`Matrix メディアダウンロードのリダイレクトが上限 ${MAX_MEDIA_REDIRECTS} 回を超えました`);
         }
         const location = response.headers.get("location");
-        if (!location) throw new MatrixApiError("Matrix 媒体重定向缺少 location 头");
+        if (!location) throw new MatrixApiError("Matrix メディアリダイレクトに location ヘッダーがありません");
         let next: URL;
         try {
           next = new URL(location, target);
         } catch {
-          throw new MatrixApiError("Matrix 媒体重定向地址无效");
+          throw new MatrixApiError("Matrix メディアリダイレクト先のアドレスが無効です");
         }
         if (next.protocol !== "https:" && next.protocol !== "http:") {
-          throw new MatrixApiError(`Matrix 媒体重定向协议不允许（${next.protocol}）`);
+          throw new MatrixApiError(`Matrix メディアリダイレクトのプロトコルは許可されていません（${next.protocol}）`);
         }
         if (next.host !== baseHost && next.host !== target.host) {
-          throw new MatrixApiError(`Matrix 媒体重定向离开了 homeserver 域（${next.host}）`);
+          throw new MatrixApiError(`Matrix メディアリダイレクトが homeserver ドメインを離れています（${next.host}）`);
         }
         target = next;
         continue;
@@ -184,12 +184,12 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
         const { errcode } = await readErrorBody(response);
-        throw new MatrixApiError(`Matrix 媒体下载失败（HTTP ${response.status}）`, { status: response.status, errcode });
+        throw new MatrixApiError(`Matrix メディアダウンロードに失敗しました（HTTP ${response.status}）`, { status: response.status, errcode });
       }
       const declared = Number(response.headers.get("content-length"));
       if (Number.isFinite(declared) && declared > maxBytes) {
         await response.body?.cancel().catch(() => {});
-        throw new MatrixApiError(`Matrix 媒体超过 ${maxBytes} 字节下载上限`);
+        throw new MatrixApiError(`Matrix メディアがダウンロード上限 ${maxBytes} バイトを超えています`);
       }
       const chunks: Uint8Array[] = [];
       let total = 0;
@@ -199,14 +199,14 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
           total += bytes.byteLength;
           if (total > maxBytes) {
             await response.body.cancel().catch(() => {});
-            throw new MatrixApiError(`Matrix 媒体超过 ${maxBytes} 字节下载上限`);
+            throw new MatrixApiError(`Matrix メディアがダウンロード上限 ${maxBytes} バイトを超えています`);
           }
           chunks.push(bytes);
         }
       } else {
         const buffer = new Uint8Array(await response.arrayBuffer());
         total = buffer.byteLength;
-        if (total > maxBytes) throw new MatrixApiError(`Matrix 媒体超过 ${maxBytes} 字节下载上限`);
+        if (total > maxBytes) throw new MatrixApiError(`Matrix メディアがダウンロード上限 ${maxBytes} バイトを超えています`);
         chunks.push(buffer);
       }
       const bytes = new Uint8Array(total);
@@ -225,9 +225,9 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
     maxBytes: number,
     signal?: AbortSignal,
   ): Promise<{ bytes: Uint8Array; mime?: string }> => {
-    if (!base) throw new UserFacingError("Homeserver 地址无效，请填写形如 https://matrix.example.org 的地址。");
+    if (!base) throw new UserFacingError("Homeserver アドレスが無効です。https://matrix.example.org のようなアドレスを入力してください。");
     const parsed = parseMxc(mxc);
-    if (!parsed) throw new MatrixApiError("Matrix 媒体地址（mxc://）无效");
+    if (!parsed) throw new MatrixApiError("Matrix メディアアドレス（mxc://）が無効です");
     const encoded = `/${encodeURIComponent(parsed.server)}/${encodeURIComponent(parsed.mediaId)}`;
     try {
       return await downloadOnce(`${CLIENT_V3}/media/download${encoded}`, maxBytes, signal);
@@ -245,8 +245,8 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
     filename?: string,
     signal?: AbortSignal,
   ): Promise<string> => {
-    if (!base) throw new UserFacingError("Homeserver 地址无效，请填写形如 https://matrix.example.org 的地址。");
-    if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) throw new MatrixApiError("Matrix 媒体上传内容为空");
+    if (!base) throw new UserFacingError("Homeserver アドレスが無効です。https://matrix.example.org のようなアドレスを入力してください。");
+    if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) throw new MatrixApiError("Matrix メディアのアップロード内容が空です");
     const query = filename ? `?filename=${encodeURIComponent(filename)}` : "";
     const token = options.token();
     const response = await fetchImpl(`${base}${CLIENT_V3}/media/upload${query}`, {
@@ -262,17 +262,17 @@ export function defaultDeps(options: DefaultDepsOptions): MatrixDeps {
     }).catch((cause: unknown) => {
       const name = cause instanceof Error ? cause.name : "";
       if (name === "AbortError" || name === "TimeoutError") throw abortReason(signal);
-      throw new MatrixApiError(`Matrix 媒体上传失败：${String(cause)}`);
+      throw new MatrixApiError(`Matrix メディアアップロードに失敗しました：${String(cause)}`);
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       const { errcode } = await readErrorBody(response);
-      throw new MatrixApiError(`Matrix 媒体上传失败（HTTP ${response.status}）`, { status: response.status, errcode });
+      throw new MatrixApiError(`Matrix メディアアップロードに失敗しました（HTTP ${response.status}）`, { status: response.status, errcode });
     }
     const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     const contentUri = body.content_uri;
     if (typeof contentUri !== "string" || !contentUri) {
-      throw new MatrixApiError("Matrix 媒体上传未返回 content_uri");
+      throw new MatrixApiError("Matrix メディアアップロードが content_uri を返しませんでした");
     }
     return contentUri;
   };

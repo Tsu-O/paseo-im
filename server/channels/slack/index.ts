@@ -2,7 +2,7 @@
  * Protocol facts ported from xmanrui/dsh-im (MIT).
  *
  * - 启动：校验 xoxb-/xapp- 凭据 → auth.test 身份核对（team_id/user_id）→
- *   apps.connections.open 获取 wss 地址 → 裸 ws 连接等待 hello；瞬时错误走
+ *   apps.connections.open 获取 wss 地址 → 裸 ws 接続等待 hello；瞬时错误走
  *   ctx.onError + [1,3,5,10,30]s 退避重连，直到 ctx.signal abort。
  * - envelope：type=events_api 处理 payload（event_callback），interactive/
  *   slash_commands 仅 ACK，disconnect → close(4000) 触发重连。
@@ -76,7 +76,7 @@ const STREAM_UNAVAILABLE_CODES = [
   "feature_not_enabled",
   "not_allowed",
 ];
-/** markdown 渲染被 Slack 拒绝的 provider code → 重发纯文本。 */
+/** markdown 渲染被 Slack 拒否的 provider code → 重发纯文本。 */
 const MARKDOWN_REJECTION_CODES = ["invalid_blocks", "invalid_blocks_format", "invalid_markdown"];
 
 const SLACK_CAPABILITIES: ChannelCapabilities = {
@@ -119,7 +119,7 @@ interface ActiveStream {
   threadId?: string;
   /** startStream 不可用：append/finish 走 chat.update。 */
   fallback: boolean;
-  /** 已通过 appendStream 发送的前缀（增量与 finish 校验用）。 */
+  /** 已通過 appendStream 发送的前缀（增量与 finish 校验用）。 */
   appended: string;
   /** append 出错后置位：finish 直接用 chat.update 覆盖最终文本。 */
   broken: boolean;
@@ -168,22 +168,22 @@ export class SlackAdapter implements ChannelAdapter {
     const appToken = (this.#ctx.secrets.appToken ?? "").trim();
     if (!botToken) {
       throw new UserFacingError(
-        "Slack Bot Token 缺失，请在连接设置中填写以 xoxb- 开头的 Bot User OAuth Token。",
+        "Slack Bot Token がありません。接続設定に xoxb- で始まる Bot User OAuth Token を入力してください。",
       );
     }
     if (!appToken) {
       throw new UserFacingError(
-        "Slack App Token 缺失，请在连接设置中填写以 xapp- 开头的 App-Level Token。",
+        "Slack App Token がありません。接続設定に xapp- で始まる App-Level Token を入力してください。",
       );
     }
     if (!botToken.startsWith("xoxb-")) {
       throw new UserFacingError(
-        "Slack Bot Token 应以 xoxb- 开头，请到应用后台 OAuth & Permissions 页面复制 Bot User OAuth Token。",
+        "Slack Bot Token は xoxb- で始まる必要があります。アプリ管理画面の OAuth & Permissions ページで Bot User OAuth Token をコピーしてください。",
       );
     }
     if (!appToken.startsWith("xapp-")) {
       throw new UserFacingError(
-        "Slack App Token 应以 xapp- 开头，请到应用后台 Basic Information → App-Level Tokens 生成（需勾选 connections:write）。",
+        "Slack App Token は xapp- で始まる必要があります。アプリ管理画面の Basic Information → App-Level Tokens で生成してください（connections:write のチェックが必要）。",
       );
     }
 
@@ -199,36 +199,36 @@ export class SlackAdapter implements ChannelAdapter {
   async stop(): Promise<void> {
     this.#stopped = true;
     this.#generation += 1;
-    this.#abort.abort(new Error("Slack 适配器已停止"));
+    this.#abort.abort(new Error("Slack アダプターは停止しました"));
     this.#closeSocket();
     this.#streams.clear();
     this.#stoppedGate.resolve();
-    this.#ready.reject(new Error("Slack 适配器已停止"));
-    // 停止前把 seen/own 状态落盘，保证重启后去重仍生效
+    this.#ready.reject(new Error("Slack アダプターは停止しました"));
+    // 停止前把 seen/own 状態落盘，保证重启后去重仍生效
     try {
       await this.#stateChain.run(() => saveSlackState(this.#statePath(), this.#state));
     } catch (error) {
-      this.#ctx.log("warn", `Slack 停止时状态落盘失败：${(error as Error).message}`);
+      this.#ctx.log("warn", `Slack 停止時の状態保存に失敗しました：${(error as Error).message}`);
     }
   }
 
   async #verifyIdentity(): Promise<void> {
     let attempt = 0;
     for (;;) {
-      if (this.#isStopped()) throw new Error("Slack 适配器已停止");
+      if (this.#isStopped()) throw new Error("Slack アダプターは停止しました");
       try {
         const identity = await this.#deps.rest("auth.test", {});
         const teamId = asText(identity.team_id);
         const userId = asText(identity.user_id);
         if (!teamId || !userId) {
           throw new UserFacingError(
-            "Slack auth.test 没有返回 team_id/user_id，请确认填写的是 Bot User OAuth Token（xoxb-）。",
+            "Slack auth.test が team_id/user_id を返しませんでした。Bot User OAuth Token（xoxb-）を入力しているか確認してください。",
           );
         }
         if (teamId !== this.#ctx.config.teamId || userId !== this.#ctx.config.botUserId) {
           throw new UserFacingError(
-            `Slack 机器人身份与连接配置不一致：auth.test 返回 team_id=${teamId} user_id=${userId}，` +
-              `连接配置为 teamId=${this.#ctx.config.teamId} botUserId=${this.#ctx.config.botUserId}，请用该 Token 重新创建连接。`,
+            `Slack ボットの身份が接続設定と一致しません：auth.test は team_id=${teamId} user_id=${userId} を返しましたが、` +
+              `接続設定は teamId=${this.#ctx.config.teamId} botUserId=${this.#ctx.config.botUserId} です。この Token で接続を作り直してください。`,
           );
         }
         return;
@@ -236,7 +236,7 @@ export class SlackAdapter implements ChannelAdapter {
         if (this.#isStopped() || error instanceof UserFacingError) throw error;
         if (error instanceof SlackApiError && BOT_TOKEN_ERROR_CODES.includes(error.providerCode)) {
           throw new UserFacingError(
-            "Slack Bot Token 无效或已被撤销，请到应用后台重新生成 Bot User OAuth Token 并更新连接。",
+            "Slack Bot Token が無効または失効しています。アプリ管理画面で Bot User OAuth Token を再生成し、接続を更新してください。",
           );
         }
         this.#ctx.onError(asError(error));
@@ -259,7 +259,7 @@ export class SlackAdapter implements ChannelAdapter {
           socket = this.#deps.openSocket(validateSocketUrl(connection.url));
         } catch (error) {
           throw new UserFacingError(
-            "Slack 无法建立 Socket Mode 连接，请确认应用已开启 Socket Mode、App Token 以 xapp- 开头且具有 connections:write 权限。",
+            "Slack Socket Mode 接続を確立できません。アプリで Socket Mode が有効か、App Token が xapp- で始まり connections:write 権限を持つか確認してください。",
             { cause: error },
           );
         }
@@ -273,7 +273,7 @@ export class SlackAdapter implements ChannelAdapter {
         });
 
         const timeout = setTimeout(
-          () => ready.reject(new Error("Slack Socket Mode 连接超时：未在限定时间内收到 hello")),
+          () => ready.reject(new Error("Slack Socket Mode 接続がタイムアウトしました：制限時間内に hello を受信できませんでした")),
           HELLO_TIMEOUT_MS,
         );
         timeout.unref?.();
@@ -287,14 +287,14 @@ export class SlackAdapter implements ChannelAdapter {
         this.#ready.resolve();
         await Promise.race([closed.promise, this.#stoppedGate.promise]);
         if (this.#isStopped()) return;
-        throw new Error("Slack Socket Mode 连接已断开，正在按退避重连");
+        throw new Error("Slack Socket Mode 接続が切断されました。バックオフで再接続します");
       } catch (error) {
         if (socket !== null) this.#closeSpecific(socket);
         if (this.#isStopped()) return;
         if (error instanceof SlackApiError && APP_TOKEN_ERROR_CODES.includes(error.providerCode)) {
           // App Token 失效不是瞬时错误：直接终止并让 Manager 展示原因
           const mapped = new UserFacingError(
-            "Slack App Token 无效或已被撤销，请重新生成 App-Level Token（xapp-，需 connections:write）并更新连接。",
+            "Slack App Token が無効または失効しています。App-Level Token（xapp-、connections:write 必要）を再生成し、接続を更新してください。",
             { cause: error },
           );
           this.#ctx.onError(mapped);
@@ -332,7 +332,7 @@ export class SlackAdapter implements ChannelAdapter {
       try {
         envelopeRaw = JSON.parse(raw);
       } catch {
-        this.#ctx.log("warn", "Slack Socket Mode 收到无法解析的 JSON 消息，已忽略");
+        this.#ctx.log("warn", "Slack Socket Mode で解析できない JSON メッセージを受信しました。無視します");
         return;
       }
       const parsed = slackSocketEnvelopeSchema.safeParse(envelopeRaw);
@@ -370,7 +370,7 @@ export class SlackAdapter implements ChannelAdapter {
       if (this.#socket === socket) this.#socket = null;
       if (!lifecycle.hasHello()) {
         ready.reject(
-          new Error(`Slack Socket Mode 连接在就绪前关闭（code ${event.code ?? "unknown"}）`),
+          new Error(`Slack Socket Mode 接続が準備完了前に閉じられました（code ${event.code ?? "unknown"}）`),
         );
       }
       closed.resolve();
@@ -378,7 +378,7 @@ export class SlackAdapter implements ChannelAdapter {
 
     socket.addEventListener("error", (event) => {
       if (generation !== this.#generation) return;
-      const error = asError(event.error ?? new Error("Slack WebSocket 连接错误"));
+      const error = asError(event.error ?? new Error("Slack WebSocket 接続エラー"));
       if (!lifecycle.hasHello()) ready.reject(error);
       else this.#ctx.onError(error);
     });
@@ -505,9 +505,9 @@ export class SlackAdapter implements ChannelAdapter {
     const uploadUrl = asText(ticket.upload_url);
     const fileId = asText(ticket.file_id);
     if (!uploadUrl || !fileId) {
-      throw new UserFacingError("Slack 文件上传响应缺少 upload_url/file_id，已取消上传。");
+      throw new UserFacingError("Slack ファイルアップロードの応答に upload_url/file_id がありません。アップロードを中止しました。");
     }
-    validateHttpsFileUrl(uploadUrl, "文件上传");
+    validateHttpsFileUrl(uploadUrl, "ファイルアップロード");
 
     const form = new FormData();
     form.append(
@@ -517,7 +517,7 @@ export class SlackAdapter implements ChannelAdapter {
     );
     const uploaded = await this.#deps.uploadBytes(uploadUrl, form);
     if (uploaded.status !== 200) {
-      throw new UserFacingError(`Slack 文件上传失败（HTTP ${uploaded.status}），请稍后重试。`);
+      throw new UserFacingError(`Slack ファイルアップロードに失敗しました（HTTP ${uploaded.status}）。しばらくして再試行してください。`);
     }
     try {
       await this.#deps.rest("files.completeUploadExternal", {
@@ -545,7 +545,7 @@ export class SlackAdapter implements ChannelAdapter {
         ...(threadId ? { thread_ts: threadId } : {}),
       });
       const ts = asText(started.ts);
-      if (!ts) throw new Error("Slack 未返回流式消息 ts");
+      if (!ts) throw new Error("Slack がストリーミングメッセージの ts を返しませんでした");
       this.#streams.set(ts, { channel: chatId, threadId, fallback: false, appended: "", broken: false });
       return { streamId: ts };
     } catch (error) {
@@ -574,7 +574,7 @@ export class SlackAdapter implements ChannelAdapter {
 
   async streamAppend(streamId: string, text: string): Promise<void> {
     const stream = this.#streams.get(streamId);
-    if (!stream) throw new Error("Slack 流式消息不存在或已结束");
+    if (!stream) throw new Error("Slack ストリーミングメッセージが存在しないか終了しています");
     const mrkdwn = toMrkdwn(text ?? "");
     if (stream.fallback || stream.broken) {
       await this.#updateMessage(streamId, stream.channel, mrkdwn);
@@ -601,7 +601,7 @@ export class SlackAdapter implements ChannelAdapter {
 
   async streamFinish(streamId: string, text: string): Promise<{ messageId?: string }> {
     const stream = this.#streams.get(streamId);
-    if (!stream) throw new Error("Slack 流式消息不存在或已结束");
+    if (!stream) throw new Error("Slack ストリーミングメッセージが存在しないか終了しています");
     this.#streams.delete(streamId);
 
     const source = toMrkdwn(text ?? "");
@@ -636,14 +636,14 @@ export class SlackAdapter implements ChannelAdapter {
     try {
       const identity = await this.#deps.rest("auth.test", {});
       const team = asText(identity.team) ?? asText(identity.team_id) ?? "";
-      return { ok: true, detail: team ? `Slack 工作区 ${team} 凭据有效` : "Slack 凭据有效" };
+      return { ok: true, detail: team ? `Slack ワークスペース ${team} の認証情報は有効です` : "Slack 認証情報は有効です" };
     } catch (error) {
       return {
         ok: false,
         detail:
           error instanceof SlackApiError
             ? error.message
-            : "Slack 凭据校验失败，请检查网络后重试。",
+            : "Slack 認証情報の検証に失敗しました。ネットワークを確認して再試行してください。",
       };
     }
   }
@@ -685,7 +685,7 @@ export class SlackAdapter implements ChannelAdapter {
     try {
       await this.#deps.rest("chat.stopStream", { channel, ts: streamId });
     } catch (error) {
-      this.#ctx.log("warn", `Slack 终止流式消息失败：${(error as Error).message}`);
+      this.#ctx.log("warn", `Slack ストリーミングメッセージの終了に失敗しました：${(error as Error).message}`);
     }
   }
 
@@ -693,13 +693,13 @@ export class SlackAdapter implements ChannelAdapter {
     if (error instanceof UserFacingError) return error;
     if (error instanceof SlackApiError) {
       if (error.providerCode === "transport" || error.transient) {
-        return new UserFacingError("Slack 连接不可用，消息可能未送达，请稍后重试。", { cause: error });
+        return new UserFacingError("Slack 接続が利用できません。メッセージが届いていない可能性があります。しばらくして再試行してください。", { cause: error });
       }
-      return new UserFacingError(`Slack 发送失败（${error.providerCode}），请检查机器人权限后重试。`, {
+      return new UserFacingError(`Slack 送信に失敗しました（${error.providerCode}）。ボットの権限を確認して再試行してください。`, {
         cause: error,
       });
     }
-    return new UserFacingError("Slack 发送失败，请稍后重试。", { cause: error });
+    return new UserFacingError("Slack 送信に失敗しました。しばらくして再試行してください。", { cause: error });
   }
 
   #alreadySeen(eventId: string): boolean {
@@ -726,7 +726,7 @@ export class SlackAdapter implements ChannelAdapter {
     void this.#stateChain
       .run(() => saveSlackState(this.#statePath(), state))
       .catch((error: unknown) => {
-        this.#ctx.log("warn", `Slack 状态文件写入失败：${(error as Error).message}`);
+        this.#ctx.log("warn", `Slack 状態ファイルの書き込みに失敗しました：${(error as Error).message}`);
       });
   }
 
@@ -748,7 +748,7 @@ export class SlackAdapter implements ChannelAdapter {
       const state = socket.readyState;
       if (state === undefined || state === 1) socket.send(data);
     } catch (error) {
-      this.#ctx.log("warn", `Slack Socket Mode ACK 发送失败：${(error as Error).message}`);
+      this.#ctx.log("warn", `Slack Socket Mode ACK の送信に失敗しました：${(error as Error).message}`);
     }
   }
 
@@ -760,14 +760,14 @@ export class SlackAdapter implements ChannelAdapter {
 
   #closeSpecific(socket: SlackSocketLike): void {
     try {
-      socket.close(1000, "插件停止");
+      socket.close(1000, "プラグイン停止");
     } catch (error) {
-      this.#ctx.log("warn", `关闭 Slack Socket Mode 连接失败：${(error as Error).message}`);
+      this.#ctx.log("warn", `Slack Socket Mode 接続のクローズに失敗しました：${(error as Error).message}`);
     }
   }
 }
 
-/** 默认依赖：原生 WebSocket + Web API REST + files.slack.com 下载/上传。 */
+/** デフォルト依赖：原生 WebSocket + Web API REST + files.slack.com 下载/上传。 */
 export function defaultDeps(ctx: AdapterContext<SlackConnection>): SlackDeps {
   const secret = (key: string): string => (ctx.secrets[key] ?? "").trim();
   return {
@@ -793,12 +793,12 @@ function configureSlack(fields: Record<string, string>): ConfiguredFields {
   const appToken = fields.appToken?.trim() ?? "";
   if (!botToken.startsWith("xoxb-")) {
     throw new UserFacingError(
-      "Slack Bot Token 应以 xoxb- 开头，请到应用后台 OAuth & Permissions 页面复制 Bot User OAuth Token。",
+      "Slack Bot Token は xoxb- で始まる必要があります。アプリ管理画面の OAuth & Permissions ページで Bot User OAuth Token をコピーしてください。",
     );
   }
   if (!appToken.startsWith("xapp-")) {
     throw new UserFacingError(
-      "Slack App Token 应以 xapp- 开头，请到应用后台 Basic Information → App-Level Tokens 生成（需勾选 connections:write）。",
+      "Slack App Token は xapp- で始まる必要があります。アプリ管理画面の Basic Information → App-Level Tokens で生成してください（connections:write のチェックが必要）。",
     );
   }
   return defaultConfigure("slack", fields);
@@ -810,7 +810,7 @@ export const definition: ChannelDefinition<SlackConnection> = {
   configure: configureSlack,
 };
 
-/** 可注入依赖的工厂：defaultDeps 覆盖 REST/WebSocket/文件传输，测试 mock 之。 */
+/** 可注入依赖的工厂：defaultDeps 覆盖 REST/WebSocket/文件传输，テスト mock 之。 */
 export function createAdapter(
   ctx: AdapterContext<SlackConnection>,
   deps: SlackDeps = defaultDeps(ctx),

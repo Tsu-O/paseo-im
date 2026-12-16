@@ -97,7 +97,7 @@ const SETTINGS: ImSettings = {
 
 const CONFIG: MatrixConnection = {
   id: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
-  name: "Matrix 测试",
+  name: "Matrix テスト",
   enabled: true,
   target: null,
   policy: emptyPolicy(),
@@ -176,10 +176,10 @@ async function readyHarness(
 }
 
 async function waitFor(predicate: () => boolean | Promise<boolean>, ms = 5_000): Promise<void> {
-  // 轮询谓词：后台 sync 循环通过回调写数组，没有可 await 的完成信号
+  // 轮询谓词：后台 sync 循环通過回调写数组，没有可 await 的完成信号
   const deadline = Date.now() + ms;
   while (!(await predicate())) {
-    if (Date.now() > deadline) throw new Error("waitFor 超时");
+    if (Date.now() > deadline) throw new Error("waitFor タイムアウト");
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -235,7 +235,7 @@ describe("matrix definition.configure", () => {
     assert.deepEqual(fields.secrets, { accessToken: "syt_x" });
   });
 
-  it("无令牌时回退密码模式", () => {
+  it("无令牌时回退パスワードモード", () => {
     const fields = definition.configure({
       homeserver: "https://matrix.example.org",
       userId: "@bot:example.org",
@@ -245,14 +245,14 @@ describe("matrix definition.configure", () => {
     assert.deepEqual(fields.secrets, { password: "pw" });
   });
 
-  it("缺少令牌与密码时报用户可读错误", () => {
+  it("缺少令牌与パスワード时报用户可读错误", () => {
     assert.throws(
       () => definition.configure({ homeserver: "https://matrix.example.org", userId: "@bot:example.org" }),
       (error: unknown) => error instanceof Error && error.message.includes("至少填写一项"),
     );
   });
 
-  it("homeserver 与用户 ID 非法时报用户可读错误", () => {
+  it("homeserver 与ユーザー ID 非法时报用户可读错误", () => {
     assert.throws(
       () => definition.configure({ homeserver: "ftp://bad", userId: "@bot:example.org", password: "x" }),
       (error: unknown) => error instanceof Error && error.message.includes("Homeserver"),
@@ -265,14 +265,14 @@ describe("matrix definition.configure", () => {
 });
 
 describe("matrix start 错误路径", () => {
-  it("token 模式缺少 Access Token 抛 UserFacingError", async () => {
+  it("token モード缺少 Access Token 抛 UserFacingError", async () => {
     const harness = await makeHarness({}, {});
     harnesses.push(harness);
     await assert.rejects(
       () => harness.adapter.start(),
       (error: unknown) => {
         assert.ok(error instanceof Error);
-        assert.match(error.message, /缺少 Access Token/);
+        assert.match(error.message, /Access Token がありません/);
         return true;
       },
     );
@@ -286,7 +286,7 @@ describe("matrix start 错误路径", () => {
       () => harness.adapter.start(),
       (error: unknown) => {
         assert.ok(error instanceof Error);
-        assert.match(error.message, /不一致/);
+        assert.match(error.message, /一致しません/);
         return true;
       },
     );
@@ -306,7 +306,7 @@ describe("matrix start 错误路径", () => {
       () => harness.adapter.start(),
       (error: unknown) => {
         assert.ok(error instanceof Error);
-        assert.match(error.message, /认证失败/);
+        assert.match(error.message, /認証に失敗/);
         return true;
       },
     );
@@ -344,7 +344,7 @@ describe("matrix 启动与首次同步", () => {
     assert.equal(state.session, undefined);
   });
 
-  it("密码模式登录并持久化会话，重启后复用", async () => {
+  it("パスワードモード登录并持久化会话，重启后复用", async () => {
     const harness = await makeHarness({ authMode: "password" }, { password: "pw" });
     harness.deps.once(
       (call) => call.path === "/login",
@@ -371,7 +371,7 @@ describe("matrix 启动与首次同步", () => {
     assert.equal(reopened.deps.restCalls("GET", "/account/whoami").length, 1);
   });
 
-  it("密码会话 whoami 永久失败 → 清会话用密码重登一次再验证", async () => {
+  it("パスワード会话 whoami 永久失败 → 清会话用パスワード重登一次再验证", async () => {
     const first = await makeHarness({ authMode: "password" }, { password: "pw" });
     first.deps.once((call) => call.path === "/login", () => ({ access_token: "syt_old", user_id: "@bot:example.org", device_id: "D1" }));
     first.deps.once((call) => call.path === "/account/whoami", () => ({ user_id: "@bot:example.org" }));
@@ -381,7 +381,7 @@ describe("matrix 启动与首次同步", () => {
     const saved = JSON.parse(await readFile(join(first.dataDir, "matrix-state.json"), "utf8")) as { session?: { accessToken?: string } };
     assert.equal(saved.session?.accessToken, "syt_old");
 
-    // 重启：已保存会话被服务器吊销（401 M_UNKNOWN_TOKEN）→ 自动重登恢复。
+    // 重启：保存済み会话被服务器吊销（401 M_UNKNOWN_TOKEN）→ 自动重登恢复。
     const reopened = await makeHarness({ authMode: "password" }, { password: "pw" }, first.dataDir);
     reopened.deps.once((call) => call.path === "/account/whoami", () =>
       new MatrixApiError("Matrix 请求失败（HTTP 401，M_UNKNOWN_TOKEN）", { status: 401, errcode: "M_UNKNOWN_TOKEN" }));
@@ -397,16 +397,16 @@ describe("matrix 启动与首次同步", () => {
     assert.ok(reopened.logs.some((line) => line.includes("重新登录")));
   });
 
-  it("token 模式 whoami 永久失败不触发重登", async () => {
-    const harness = await makeHarness(); // 默认 token 模式 + accessToken
+  it("token モード whoami 永久失败不触发重登", async () => {
+    const harness = await makeHarness(); // デフォルト token モード + accessToken
     harness.deps.once((call) => call.path === "/account/whoami", () =>
       new MatrixApiError("Matrix 请求失败（HTTP 401，M_UNKNOWN_TOKEN）", { status: 401, errcode: "M_UNKNOWN_TOKEN" }));
     harnesses.push(harness);
-    await assert.rejects(() => harness.adapter.start(), /认证失败/);
-    assert.equal(harness.deps.restCalls("POST", "/login").length, 0, "token 模式不做密码重登");
+    await assert.rejects(() => harness.adapter.start(), /認証に失敗/);
+    assert.equal(harness.deps.restCalls("POST", "/login").length, 0, "token モード不做パスワード重登");
   });
 
-  it("testConnection：token 缺失但有密码时试 /login 验证", async () => {
+  it("testConnection：token 缺失但有パスワード时试 /login 验证", async () => {
     const harness = await makeHarness({}, { password: "pw" });
     harness.deps.once((call) => call.path === "/login", (call) => {
       assert.equal((call.body as Record<string, unknown>).type, "m.login.password");
@@ -421,7 +421,7 @@ describe("matrix 启动与首次同步", () => {
     assert.equal(harness.deps.restCalls("POST", "/login").length, 1);
   });
 
-  it("testConnection：token 与密码与已存会话均缺失 → ok=false", async () => {
+  it("testConnection：token 与パスワード与已存会话均缺失 → ok=false", async () => {
     const harness = await makeHarness({}, {});
     harnesses.push(harness);
     assert.ok(harness.adapter.testConnection, "testConnection 应当实现");
@@ -585,7 +585,7 @@ describe("matrix 入站 normalize", () => {
               invite_state: {
                 events: [
                   { type: "m.room.member", state_key: "@bot:example.org", sender: "@alice:example.org", content: { membership: "invite", is_direct: true } },
-                  { type: "m.room.name", state_key: "", sender: "@alice:example.org", content: { name: "测试房间" } },
+                  { type: "m.room.name", state_key: "", sender: "@alice:example.org", content: { name: "テスト房间" } },
                 ],
               },
             },
@@ -594,7 +594,7 @@ describe("matrix 入站 normalize", () => {
       };
     });
     await waitFor(() => harness.groups.length >= 1, 5_000);
-    assert.deepEqual(harness.groups[0], { chatId: "!new:example.org", title: "测试房间", added: true });
+    assert.deepEqual(harness.groups[0], { chatId: "!new:example.org", title: "テスト房间", added: true });
     assert.equal(harness.deps.restCalls("POST", "/join/!new%3Aexample.org").length, 1);
     await waitFor(async () => {
       const persisted = (await readFile(join(harness.dataDir, "matrix-state.json"), "utf8").catch(() => "{}")) as string;
@@ -630,7 +630,7 @@ describe("matrix 入站 normalize", () => {
     harnesses.push(harness);
     await harness.adapter.start();
     await waitFor(() => harness.messages.length >= 3, 8_000);
-    assert.ok(harness.logs.some((line) => line.includes("加入房间 !bad:example.org 失败")), "join 失败记 warn");
+    assert.ok(harness.logs.some((line) => line.includes("ルーム !bad:example.org への参加に失敗")), "join 失败记 warn");
     assert.equal(harness.errors.length, 0, "join 失败不作为 error 上抛");
     assert.equal(
       harness.deps.restCalls("POST", "/join/!bad%3Aexample.org").length,
@@ -641,7 +641,7 @@ describe("matrix 入站 normalize", () => {
     assert.match(state.nextBatch ?? "", /^b\d+$/, "next_batch 持续持久化推进");
   });
 
-  it("ownIds 随状态持久化，重启后 replyToBot 启发式仍判定", async () => {
+  it("ownIds 随状態持久化，重启后 replyToBot 启发式仍判定", async () => {
     const first = await makeHarness();
     first.deps.once((call) => call.path === "/account/whoami", () => ({ user_id: "@bot:example.org" }));
     first.deps.handle((call) => (call.path.startsWith("/sync") ? { next_batch: "s0" } : {}));
@@ -733,7 +733,7 @@ describe("matrix 发送", () => {
     const { streamId } = await harness.adapter.streamStart!("!room:example.org");
     assert.equal(streamId, "$p1");
     const placeholder = harness.deps.restCalls("PUT", "/rooms/")[0]!;
-    assert.equal((placeholder.body as Record<string, unknown>).body, "正在处理…");
+    assert.equal((placeholder.body as Record<string, unknown>).body, "処理中…");
 
     await harness.adapter.streamAppend!(streamId, "部分结果");
     const edit = harness.deps.restCalls("PUT", "/rooms/")[1]!;
@@ -852,7 +852,7 @@ describe("matrix 同步错误与重连", () => {
     );
     await waitFor(() => harness.errors.length >= 1, 3_000);
     assert.equal(harness.errors.length, 1);
-    assert.match(harness.errors[0]!.message, /访问令牌已失效/);
+    assert.match(harness.errors[0]!.message, /アクセストークンが失効/);
     const syncCalls = syncCount(harness);
     await waitFor(() => syncCount(harness) > syncCalls, 400).then(
       () => assert.fail("循环应已停止"),
@@ -912,7 +912,7 @@ describe("matrix media download 重定向", () => {
   const ok = () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "image/png" } });
   const to = (location: string) => () => new Response(null, { status: 302, headers: { location } });
 
-  it("同域重定向按 manual 模式跟随并成功下载", async () => {
+  it("同域重定向按 manual モード跟随并成功下载", async () => {
     const { deps, seen } = redirectDeps([
       to("https://hs.example.org/_matrix/client/v3/media/download/abc?alt=1"),
       ok,
@@ -925,16 +925,16 @@ describe("matrix media download 重定向", () => {
     assert.match(seen[1]!.url, /alt=1/);
   });
 
-  it("重定向到外部主机被拒绝", async () => {
+  it("重定向到外部主机被拒否", async () => {
     const { deps, seen } = redirectDeps([to("https://evil.example.net/mxc")]);
     await assert.rejects(
       () => deps.mediaDownload("mxc://hs.example.org/abc", 1024),
-      (error: unknown) => error instanceof MatrixApiError && error.message.includes("homeserver 域"),
+      (error: unknown) => error instanceof MatrixApiError && error.message.includes("homeserver ドメイン"),
     );
     assert.equal(seen.length, 1, "外部主机不发起第二次请求");
   });
 
-  it("重定向超过 3 跳被拒绝", async () => {
+  it("重定向超过 3 跳被拒否", async () => {
     const { deps, seen } = redirectDeps([
       to("https://hs.example.org/hop1"),
       to("https://hs.example.org/hop2"),
@@ -944,7 +944,7 @@ describe("matrix media download 重定向", () => {
     ]);
     await assert.rejects(
       () => deps.mediaDownload("mxc://hs.example.org/abc", 1024),
-      (error: unknown) => error instanceof MatrixApiError && error.message.includes("跳"),
+      (error: unknown) => error instanceof MatrixApiError && error.message.includes("上限"),
     );
     assert.equal(seen.length, 4, "初始请求 + 3 跳后停止");
   });

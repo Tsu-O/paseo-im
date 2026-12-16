@@ -6,11 +6,11 @@ import { sleep } from "../../files.ts";
 
 export const DINGTALK_API_BASE = "https://api.dingtalk.com/";
 export const DINGTALK_OAPI_BASE = "https://oapi.dingtalk.com/";
-/** 钉钉官方 AI 流式卡片模板。 */
+/** DingTalk官方 AI 流式卡片模板。 */
 export const AI_CARD_TEMPLATE_ID = "02fcf2f4-5e02-4a85-b672-46d1f715543e.schema";
 /** 相邻卡片请求之间的最小间隔，避免触发服务端限流。 */
 export const CARD_MIN_INTERVAL_MS = 50;
-/** 卡片请求被 403 拒绝后的重试等待。 */
+/** 卡片请求被 403 拒否后的重试等待。 */
 export const CARD_RETRY_DELAY_MS = 1000;
 
 export interface DWDownStream {
@@ -27,7 +27,7 @@ export interface DWClientLike {
   socket?: { readyState?: number } | null;
 }
 
-/** 传输层注入点：测试用假实现替换，生产用 defaultDeps（见 index.ts）。 */
+/** 传输层注入点：テスト用假实现替换，生产用 defaultDeps（见 index.ts）。 */
 export interface DingtalkDeps {
   /** JSON 请求；上传时 body 为 FormData、token 走 query，其余带访问令牌头。 */
   rest(path: string, body?: unknown, base?: string, method?: "POST" | "PUT", token?: string): Promise<unknown>;
@@ -37,9 +37,9 @@ export interface DingtalkDeps {
   backoffMs?: number[];
   monitorIntervalMs?: number;
   now?: () => number;
-  /** connect() 返回后确认 socket 就绪；默认轮询 connected/readyState（上限 5s）。 */
+  /** connect() 返回后确认 socket 準備完了；デフォルト轮询 connected/readyState（上限 5s）。 */
   waitConnected?(dw: DWClientLike, signal: AbortSignal): Promise<boolean>;
-  /** 卡片 403 重试等待（测试可缩短）。 */
+  /** 卡片 403 重试等待（テスト可缩短）。 */
   cardRetryDelayMs?: number;
 }
 
@@ -139,7 +139,7 @@ function assertAccepted(response: Record<string, unknown> | undefined, action: s
   const errcode = response?.errcode;
   if (errcode === undefined) return;
   if (toNumber(errcode) !== 0) {
-    throw new DingTalkApiError(`钉钉${action}被拒绝：${str(response?.errmsg) ?? String(errcode)}。`, {
+    throw new DingTalkApiError(`DingTalk${action}被拒否：${str(response?.errmsg) ?? String(errcode)}。`, {
       providerCode: typeof errcode === "number" || typeof errcode === "string" ? errcode : undefined,
     });
   }
@@ -237,7 +237,7 @@ export class DingTalkApi {
       appSecret: this.clientSecret,
     });
     const value = str(response?.accessToken);
-    if (!value) throw new DingTalkApiError("钉钉服务没有返回访问令牌。");
+    if (!value) throw new DingTalkApiError("DingTalk服务没有返回访问令牌。");
     const expireIn = toNumber(response?.expireIn ?? response?.expiresIn);
     const seconds = Number.isFinite(expireIn) && expireIn > 0 ? expireIn : 7200;
     this.tokenCache = { value, expiresAt: this.nowFn() + Math.max(1_000, (seconds - 60) * 1_000) };
@@ -293,7 +293,7 @@ export class DingTalkApi {
     const response = asRecord(await this.rest(path, form, DINGTALK_OAPI_BASE));
     assertAccepted(response, "媒体上传");
     const mediaId = str(response?.media_id);
-    if (!mediaId) throw new DingTalkApiError("钉钉服务没有返回 media_id。");
+    if (!mediaId) throw new DingTalkApiError("DingTalk服务没有返回 media_id。");
     return mediaId;
   }
 
@@ -302,7 +302,7 @@ export class DingTalkApi {
     const token = await this.token();
     const response = await this.call("v1.0/robot/messageFiles/download", { downloadCode, robotCode }, token);
     const url = str(response?.downloadUrl) ?? str(response?.download_url);
-    if (!url) throw new DingTalkApiError("钉钉服务没有返回媒体下载地址。");
+    if (!url) throw new DingTalkApiError("DingTalk服务没有返回媒体下载地址。");
     return url;
   }
 
@@ -369,13 +369,13 @@ export class DingTalkApi {
     body: unknown,
     method: "POST" | "PUT" = "POST",
   ): Promise<Record<string, unknown> | undefined> {
-    // 卡片三接口必须携带访问令牌，缺失会被网关直接拒绝。
+    // 卡片三接口必须携带访问令牌，缺失会被网关直接拒否。
     const token = await this.token();
     await this.acquireCardSlot();
     try {
       return await this.call(path, body, token, method);
     } catch (error) {
-      // 403（HTTP 状态或业务 errcode）视为限流/冲突，退避后重试一次。
+      // 403（HTTP 状態或业务 errcode）视为限流/冲突，退避后重试一次。
       const forbidden =
         error instanceof DingTalkApiError &&
         (error.status === 403 || error.providerCode === 403 || error.providerCode === "403");

@@ -1,4 +1,4 @@
-/** DingTalk（钉钉）渠道适配器：dingtalk-stream 长连接接收机器人消息，
+/** DingTalk（DingTalk）渠道适配器：dingtalk-stream 长接続接收机器人消息，
  * sessionWebhook / 机器人 REST 接口回复、媒体上下行与 AI Card 流式进度。
  * Protocol facts ported from xmanrui/dsh-im (MIT). */
 import { randomUUID } from "node:crypto";
@@ -181,7 +181,7 @@ export function normalizeFrame(
   if (!chatId) return { action: "skip", reason: "缺少会话 ID" };
   const type = str(frame.conversationType);
   const kind = type === "1" ? ("dm" as const) : type === "2" ? ("group" as const) : undefined;
-  if (!kind) return { action: "skip", reason: `未知的会话类型：${type ?? "空"}`, warn: true };
+  if (!kind) return { action: "skip", reason: `不明的会话类型：${type ?? "空"}`, warn: true };
 
   const robotCode = str(frame.robotCode);
   const senderId = str(frame.senderStaffId) ?? str(frame.senderId);
@@ -194,7 +194,7 @@ export function normalizeFrame(
 
   const msgtype = (str(frame.msgtype) ?? "text").toLowerCase();
   if (msgtype !== "text" && msgtype !== "picture" && msgtype !== "file" && msgtype !== "richtext") {
-    return { action: "skip", reason: `暂不支持的钉钉消息类型：${msgtype}`, warn: true };
+    return { action: "skip", reason: `暂不支持的DingTalk消息类型：${msgtype}`, warn: true };
   }
 
   const content = isRecord(frame.content) ? frame.content : {};
@@ -347,7 +347,7 @@ function streamOpen(dw: DWClientLike): boolean {
 const CONNECT_POLL_INTERVAL_MS = 50;
 const CONNECT_WAIT_TIMEOUT_MS = 5_000;
 
-/** connect() 可能在 socket open 前就 resolve：轮询就绪标记直至开口或超时。 */
+/** connect() 可能在 socket open 前就 resolve：轮询準備完了标记直至开口或タイムアウト。 */
 async function waitUntilOpen(dw: DWClientLike, signal: AbortSignal): Promise<boolean> {
   const deadline = Date.now() + CONNECT_WAIT_TIMEOUT_MS;
   while (!streamOpen(dw)) {
@@ -371,14 +371,14 @@ async function readDingTalkResponse(response: Response): Promise<unknown> {
     const record = isRecord(parsed) ? parsed : {};
     const detail = str(record.errmsg) ?? str(record.message);
     const provider = record.errcode ?? record.code;
-    throw new DingTalkApiError(`钉钉服务请求失败（HTTP ${response.status}${detail ? `：${detail}` : ""}）。`, {
+    throw new DingTalkApiError(`DingTalk服务请求失败（HTTP ${response.status}${detail ? `：${detail}` : ""}）。`, {
       status: response.status,
       providerCode: typeof provider === "string" || typeof provider === "number" ? provider : undefined,
     });
   }
   if (isRecord(parsed) && parsed.errcode !== undefined && toNumber(parsed.errcode) !== 0) {
     const errcode = parsed.errcode;
-    throw new DingTalkApiError(`钉钉服务拒绝了请求：${str(parsed.errmsg) ?? String(errcode)}。`, {
+    throw new DingTalkApiError(`DingTalk服务拒否了请求：${str(parsed.errmsg) ?? String(errcode)}。`, {
       status: response.status,
       providerCode: typeof errcode === "string" || typeof errcode === "number" ? errcode : undefined,
     });
@@ -416,7 +416,7 @@ export function defaultDeps(ctx: AdapterContext<DingTalkConnection>): DingtalkDe
     },
     createDw(config) {
       // autoReconnect 关闭：断线由适配器自管 [1,3,5,10,30]s 退避重连（SDK 类型
-      // 未声明该键，运行时合并进默认配置生效）。
+      // 未声明该键，运行时合并进デフォルト配置生效）。
       const options = {
         clientId: config.clientId,
         clientSecret: config.clientSecret,
@@ -467,11 +467,11 @@ export class DingtalkAdapter implements ChannelAdapter {
     this.deps = deps;
     this.api = new DingTalkApi(deps, ctx.config.clientId, ctx.secrets.clientSecret ?? "", ctx.signal);
     this.statePath = join(ctx.dataDir, STATE_FILE);
-    this.onOuterAbort = () => this.internal.abort(new Error("钉钉连接已停止"));
+    this.onOuterAbort = () => this.internal.abort(new Error("DingTalk接続已停止"));
     ctx.signal.addEventListener("abort", this.onOuterAbort, { once: true });
   }
 
-  /** 等待全部在途回调处理完成（优雅停机与测试用）。 */
+  /** 等待全部在途回调处理完成（优雅停机与テスト用）。 */
   async settle(): Promise<void> {
     while (this.tasks.size > 0) {
       await Promise.allSettled([...this.tasks]);
@@ -484,21 +484,21 @@ export class DingtalkAdapter implements ChannelAdapter {
     const clientSecret = this.ctx.secrets.clientSecret?.trim();
     if (!clientId) {
       throw new UserFacingError(
-        "钉钉 Client ID 未配置：请在连接设置中填写开放平台企业内部应用的 Client ID（AppKey）。",
+        "DingTalk Client ID 未配置：请在接続设置中填写开放平台企业内部应用的 Client ID（AppKey）。",
       );
     }
     if (!clientSecret) {
       throw new UserFacingError(
-        "钉钉 Client Secret 未配置：请在连接设置中填写应用的 Client Secret（AppSecret）。",
+        "DingTalk Client Secret 未配置：请在接続设置中填写应用的 Client Secret（AppSecret）。",
       );
     }
     try {
       const stored = await readJson(this.statePath, adapterStateSchema.parse);
       if (stored) this.state = stored;
     } catch (error) {
-      // 状态文件损坏不阻断启动：重置空状态并告警（对齐飞书）。
+      // 状態文件损坏不阻断启动：重置空状態并告警（对齐Feishu）。
       this.state = adapterStateSchema.parse({});
-      this.ctx.log("warn", `钉钉适配器状态文件损坏，已重置去重记录：${asError(error).message}`);
+      this.ctx.log("warn", `DingTalk适配器状態文件损坏，已重置去重记录：${asError(error).message}`);
     }
 
     const dw = this.deps.createDw({ clientId, clientSecret });
@@ -518,7 +518,7 @@ export class DingtalkAdapter implements ChannelAdapter {
 
   async stop(): Promise<void> {
     this.stopped = true;
-    this.internal.abort(new Error("钉钉连接已停止"));
+    this.internal.abort(new Error("DingTalk接続已停止"));
     this.ctx.signal.removeEventListener("abort", this.onOuterAbort);
     if (this.monitor) {
       clearInterval(this.monitor);
@@ -530,7 +530,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     try {
       dw?.disconnect();
     } catch (error) {
-      this.ctx.log("warn", `钉钉连接断开失败：${asError(error).message}`);
+      this.ctx.log("warn", `DingTalk接続断开失败：${asError(error).message}`);
     }
     if (this.tasks.size > 0) await Promise.allSettled([...this.tasks]);
   }
@@ -557,7 +557,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     try {
       frame = typeof downstream?.data === "string" ? JSON.parse(downstream.data) : downstream?.data;
     } catch {
-      this.ctx.log("warn", "忽略无法解析的钉钉回调载荷。");
+      this.ctx.log("warn", "忽略无法解析的DingTalk回调载荷。");
       return;
     }
     if (!isRecord(frame)) return;
@@ -575,7 +575,7 @@ export class DingtalkAdapter implements ChannelAdapter {
       clientId: this.ctx.config.clientId,
     });
     if (outcome.action === "skip") {
-      if (outcome.warn) this.ctx.log("warn", `忽略钉钉消息：${outcome.reason}`);
+      if (outcome.warn) this.ctx.log("warn", `忽略DingTalk消息：${outcome.reason}`);
       return;
     }
     const { message, media, conversation } = outcome;
@@ -594,7 +594,7 @@ export class DingtalkAdapter implements ChannelAdapter {
           const stored = await this.downloadMedia(ref, message.messageId, capBytes);
           if (stored) downloaded.push(stored);
         } catch (error) {
-          this.ctx.log("warn", `钉钉媒体下载失败：${asError(error).message}`);
+          this.ctx.log("warn", `DingTalk媒体下载失败：${asError(error).message}`);
         }
       }
     }
@@ -634,7 +634,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     } catch (error) {
       // AI 卡片不可用（无会话记录或卡片接口失败）时降级为无进度的普通回复：
       // 记录 broken 流不抛错，投递分支照常执行，finish 直接 sendText。
-      this.ctx.log("warn", `钉钉 AI 卡片不可用，将直接发送最终回复：${asError(error).message}`);
+      this.ctx.log("warn", `DingTalk AI 卡片不可用，将直接发送最终回复：${asError(error).message}`);
       this.streams.set(fallbackId, { chatId, broken: true });
       return { streamId: fallbackId };
     }
@@ -642,14 +642,14 @@ export class DingtalkAdapter implements ChannelAdapter {
 
   async streamAppend(streamId: string, text: string): Promise<void> {
     const record = this.streams.get(streamId);
-    if (!record) throw new Error("未知的钉钉卡片流。");
+    if (!record) throw new Error("不明的DingTalk卡片流。");
     if (record.broken) return; // 降级流没有卡片可更新。
     await this.api.updateCard(streamId, cardMarkdown(text));
   }
 
   async streamFinish(streamId: string, text: string): Promise<{ messageId?: string }> {
     const record = this.streams.get(streamId);
-    if (!record) throw new Error("未知的钉钉卡片流。");
+    if (!record) throw new Error("不明的DingTalk卡片流。");
     try {
       if (record.broken) {
         const content = text.trim();
@@ -666,7 +666,7 @@ export class DingtalkAdapter implements ChannelAdapter {
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     try {
       await this.api.token();
-      return { ok: true, detail: "钉钉凭据校验通过。" };
+      return { ok: true, detail: "DingTalk凭据校验通過。" };
     } catch (error) {
       return { ok: false, detail: asError(error).message };
     }
@@ -681,7 +681,7 @@ export class DingtalkAdapter implements ChannelAdapter {
         return {};
       } catch (error) {
         if (this.ctx.signal.aborted) throw error;
-        this.ctx.log("warn", `钉钉 webhook 回复失败，改用机器人接口：${asError(error).message}`);
+        this.ctx.log("warn", `DingTalk webhook 回复失败，改用机器人接口：${asError(error).message}`);
       }
     }
     await this.api.robotSendText(this.robotTarget(chatId), content);
@@ -701,7 +701,7 @@ export class DingtalkAdapter implements ChannelAdapter {
         return;
       } catch (error) {
         if (this.ctx.signal.aborted) throw error;
-        this.ctx.log("warn", `钉钉 webhook 媒体发送失败，改用机器人接口：${asError(error).message}`);
+        this.ctx.log("warn", `DingTalk webhook 媒体发送失败，改用机器人接口：${asError(error).message}`);
       }
     }
     await this.api.robotSendMedia(this.robotTarget(chatId), kind, mediaId, name);
@@ -724,7 +724,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     }
     const userId = record?.senderId;
     if (!userId) {
-      throw new UserFacingError("无法确定钉钉接收用户：请先在钉钉里向机器人发一条消息。");
+      throw new UserFacingError("无法确定DingTalk接收用户：请先在DingTalk里向机器人发一条消息。");
     }
     return { kind: "dm", chatId, userId, robotCode };
   }
@@ -737,7 +737,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     }
     const userId = record?.senderId;
     if (!userId) {
-      throw new UserFacingError("无法确定钉钉卡片接收用户：请先在钉钉里向机器人发一条消息。");
+      throw new UserFacingError("无法确定DingTalk卡片接收用户：请先在DingTalk里向机器人发一条消息。");
     }
     return { type: "user", userId, robotCode };
   }
@@ -751,21 +751,21 @@ export class DingtalkAdapter implements ChannelAdapter {
     if (!url && ref.downloadCode) {
       url = await this.api.downloadUrl(ref.downloadCode, ref.robotCode || this.ctx.config.clientId);
     }
-    if (!url) throw new DingTalkApiError("钉钉没有提供可用的媒体下载地址。");
+    if (!url) throw new DingTalkApiError("DingTalk没有提供可用的媒体下载地址。");
     const fetchUrl =
       this.deps.fetchUrl ?? ((target: string) => fetch(target, { redirect: "follow", signal: this.ctx.signal }));
     const response = await fetchUrl(url);
     if (!response.ok) {
-      throw new DingTalkApiError(`钉钉媒体下载失败（HTTP ${response.status}）。`);
+      throw new DingTalkApiError(`DingTalk媒体下载失败（HTTP ${response.status}）。`);
     }
     const bytes = Buffer.from(await response.arrayBuffer());
     if (capBytes > 0 && bytes.byteLength > capBytes) {
-      this.ctx.log("warn", `钉钉媒体超过大小上限（${bytes.byteLength} 字节），已跳过。`);
+      this.ctx.log("warn", `DingTalk媒体超过大小上限（${bytes.byteLength} 字节），已跳过。`);
       return undefined;
     }
     const name = safeFileName(ref.name ?? defaultMediaName(ref.kind));
     await mkdir(this.ctx.mediaDir, { recursive: true, mode: 0o700 });
-    // message_id 前缀防同名覆盖（参照飞书），展示名保持原始文件名。
+    // message_id 前缀防同名覆盖（参照Feishu），展示名保持原始文件名。
     const path = join(this.ctx.mediaDir, `${messageId}-${name}`);
     await writeFile(path, bytes, { mode: 0o600 });
     return { kind: ref.kind, path, mime: mimeFromName(name), name };
@@ -787,10 +787,10 @@ export class DingtalkAdapter implements ChannelAdapter {
       while (!this.internal.signal.aborted && !streamOpen(dw)) {
         try {
           await dw.connect();
-          // 部分 SDK 实现 connect 在 socket open 前同步 resolve：等就绪再清退
-          // 避，否则 while 立即重入 connect 造成连接风暴。
+          // 部分 SDK 实现 connect 在 socket open 前同步 resolve：等準備完了再清退
+          // 避，否则 while 立即重入 connect 造成接続风暴。
           const open = await (this.deps.waitConnected ?? waitUntilOpen)(dw, this.internal.signal);
-          if (!open) throw new DingTalkApiError("钉钉长连接未在超时内就绪。");
+          if (!open) throw new DingTalkApiError("DingTalk长接続未在タイムアウト内準備完了。");
           this.backoffIndex = 0;
         } catch (error) {
           if (this.internal.signal.aborted) return;

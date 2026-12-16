@@ -43,7 +43,7 @@ const PORT_ENV = "PASEO_IM_WECOM_APP_PORT";
 const DEFAULT_REPLY_WINDOW_MS = 4_800;
 const SEEN_LIMIT = 500;
 const RECONNECT_DELAYS_MS = [1_000, 3_000, 5_000, 10_000, 30_000];
-/** pic_url 走公网直链，无平台超时兜底；挂死会拖垮整个回复窗口。 */
+/** pic_url 走公网直链，无平台タイムアウト兜底；挂死会拖垮整个回复窗口。 */
 const PIC_DOWNLOAD_TIMEOUT_MS = 10_000;
 
 /** ~682 CJK chars fill 2048 UTF-8 bytes; keep chunks under the platform limit
@@ -61,7 +61,7 @@ export interface WecomAppDeps {
   replyWindowMs?: number;
   /** Backoff schedule for the startup credential check. */
   healthRetryDelays?: number[];
-  /** pic_url 下载超时（默认 10s）；测试缩短以验证降级路径。 */
+  /** pic_url 下载タイムアウト（デフォルト 10s）；テスト缩短以验证降级路径。 */
   picDownloadTimeoutMs?: number;
 }
 
@@ -175,13 +175,13 @@ export class WecomAppAdapter implements ChannelAdapter {
     try {
       this.#state = (await readJson(join(this.#ctx.dataDir, "wecom-app-state.json"), (value) => adapterStateSchema.parse(value))) ?? emptyState();
     } catch (error) {
-      // 对齐 wecom #loadState：状态文件损坏时重置空状态并告警，不让启动失败。
+      // 对齐 wecom #loadState：状態文件损坏时重置空状態并告警，不让启动失败。
       this.#state = emptyState();
-      this.#ctx.log("warn", `企业微信应用状态文件损坏，已重置去重与会话记录：${error instanceof Error ? error.message : String(error)}`);
+      this.#ctx.log("warn", `WeCom アプリ状態文件损坏，已重置去重与会话记录：${error instanceof Error ? error.message : String(error)}`);
     }
     const base = cleanString(this.#ctx.config.callbackBaseUrl)!;
     // 日志不得携带路由中的 callbackSecret 段（机密不进日志）。
-    this.#ctx.log("info", `企业微信应用回调已监听：${base}${redactCallbackPath(this.#registeredRoute)}`);
+    this.#ctx.log("info", `WeCom アプリ回调已监听：${base}${redactCallbackPath(this.#registeredRoute)}`);
     this.#startHealthLoop();
   }
 
@@ -204,20 +204,20 @@ export class WecomAppAdapter implements ChannelAdapter {
     const token = cleanString(this.#ctx.secrets.token);
     const aesKey = cleanString(this.#ctx.secrets.encodingAESKey);
     if (!secret) {
-      throw new UserFacingError("缺少应用 Secret：请在连接凭据中填写企业微信自建应用的 Secret。");
+      throw new UserFacingError("缺少アプリ Secret：请在接続凭据中填写WeCom自建应用的 Secret。");
     }
     if (!token) {
-      throw new UserFacingError("缺少回调 Token：请在企业微信后台“接收消息”配置中复制 Token，并填入连接凭据。");
+      throw new UserFacingError("缺少コールバック Token：请在WeCom后台“メッセージ受信”配置中复制 Token，并填入接続凭据。");
     }
     if (!aesKey || !/^[A-Za-z0-9]{43}$/.test(aesKey)) {
-      throw new UserFacingError("EncodingAESKey 不合法：应为 43 位字母或数字，请在企业微信后台“接收消息”配置中复制完整 EncodingAESKey。");
+      throw new UserFacingError("EncodingAESKey 不合法：应为 43 位字母或数字，请在WeCom后台“メッセージ受信”配置中复制完整 EncodingAESKey。");
     }
     if (!/^[0-9a-f]{32}$/i.test(config.callbackSecret)) {
-      throw new UserFacingError("callbackSecret 不合法：应为 32 位十六进制字符串，请重新保存连接以重新生成。");
+      throw new UserFacingError("callbackSecret 不合法：应为 32 位十六进制字符串，请重新保存接続以重新生成。");
     }
     if (!cleanString(config.callbackBaseUrl)) {
       throw new UserFacingError(
-        "需要公网可达的回调基址：请在连接配置中填写 callbackBaseUrl（例如 https://your-domain.com），企业微信后台的回调 URL 必须能通过公网访问本服务。",
+        "需要公网可达的回调基址：请在接続配置中填写 callbackBaseUrl（例如 https://your-domain.com），WeCom后台的回调 URL 必须能通過公网访问本服务。",
       );
     }
   }
@@ -228,7 +228,7 @@ export class WecomAppAdapter implements ChannelAdapter {
       while (!this.#stopController.signal.aborted && !this.#ctx.signal.aborted) {
         try {
           await this.#api.health(this.#stopController.signal);
-          this.#ctx.log("info", "企业微信应用凭据校验通过");
+          this.#ctx.log("info", "WeCom アプリ凭据校验通過");
           return;
         } catch (error) {
           if (this.#stopController.signal.aborted || this.#ctx.signal.aborted) return;
@@ -245,7 +245,7 @@ export class WecomAppAdapter implements ChannelAdapter {
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     try {
       await this.#api.health();
-      return { ok: true, detail: "企业微信凭据有效，可以正常发送消息。" };
+      return { ok: true, detail: "WeCom凭据有效，可以正常发送消息。" };
     } catch (error) {
       return { ok: false, detail: error instanceof Error ? error.message : String(error) };
     }
@@ -335,7 +335,7 @@ export class WecomAppAdapter implements ChannelAdapter {
   async #emitWithMedia(normalized: NormalizedMessage, message: WecomAppInboundMessage, key: string): Promise<void> {
     const media = await this.#downloadInboundImage(message);
     if (!media) {
-      // 下载失败/超时不得静默丟消息：降级为无图文本继续回合；纯图片（无文字）
+      // 下载失败/タイムアウト不得静默丟消息：降级为无图文本继续回合；纯图片（无文字）
       // 用占位文本，让发送者知道图片未被处理。
       this.#emit({ ...normalized, text: normalized.text ?? "[图片]" }, key);
       return;
@@ -415,7 +415,7 @@ export class WecomAppAdapter implements ChannelAdapter {
       let name: string | null = null;
       const url = cleanString(message.imageUrl);
       if (url) {
-        // 公网直链可能挂死：叠加 10s 超时，且仍随连接停止一起取消。
+        // 公网直链可能挂死：叠加 10s タイムアウト，且仍随接続停止一起取消。
         const response = await this.#fetch_(url, {
           signal: AbortSignal.any([this.#ctx.signal, AbortSignal.timeout(this.#picDownloadTimeoutMs)]),
         });
@@ -466,7 +466,7 @@ export class WecomAppAdapter implements ChannelAdapter {
     void this.#chain.run(async () => {
       await atomicWrite(join(this.#ctx.dataDir, "wecom-app-state.json"), this.#state);
     }).catch((error: unknown) => {
-      this.#ctx.log("warn", `状态保存失败：${error instanceof Error ? error.message : String(error)}`);
+      this.#ctx.log("warn", `状態保存失败：${error instanceof Error ? error.message : String(error)}`);
     });
   }
 }
@@ -493,12 +493,12 @@ export function configureWecomApp(fields: Record<string, string>): ConfiguredFie
   const { config, secrets } = defaultConfigure("wecom-app", fields);
   const aesKey = secrets.encodingAESKey;
   if (!aesKey || !/^[A-Za-z0-9]{43}$/.test(aesKey)) {
-    throw new UserFacingError("EncodingAESKey 不合法：应为 43 位字母或数字，请在企业微信后台“接收消息”配置中复制完整 EncodingAESKey。");
+    throw new UserFacingError("EncodingAESKey 不合法：应为 43 位字母或数字，请在WeCom后台“メッセージ受信”配置中复制完整 EncodingAESKey。");
   }
   for (const key of ["callbackBaseUrl", "apiBaseUrl"] as const) {
     const value = config[key];
     if (typeof value === "string" && value && !/^https?:\/\//i.test(value)) {
-      throw new UserFacingError(`${key === "callbackBaseUrl" ? "回调基址" : "API 代理地址"}必须是 http(s) 地址。`);
+      throw new UserFacingError(`${key === "callbackBaseUrl" ? "回调基址" : "API プロキシアドレス"}必须是 http(s) 地址。`);
     }
   }
   const providedSecret = typeof config.callbackSecret === "string" ? config.callbackSecret.toLowerCase() : "";

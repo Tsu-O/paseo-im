@@ -23,7 +23,7 @@ export const definition: ChannelDefinition<WhatsappConnection> = {
   configure(fields: Record<string, string>): ConfiguredFields {
     const accountJid = fields.accountJid?.trim();
     if (accountJid && !ACCOUNT_JID_PATTERN.test(accountJid)) {
-      throw new UserFacingError(`accountJid 格式无效：${accountJid}（应为 数字@s.whatsapp.net 或 数字@lid）。`);
+      throw new UserFacingError(`accountJid の形式が無効です：${accountJid}（数字@s.whatsapp.net または 数字@lid の形式です）。`);
     }
     return defaultConfigure("whatsapp", fields);
   },

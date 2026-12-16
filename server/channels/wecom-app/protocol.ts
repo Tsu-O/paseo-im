@@ -47,7 +47,7 @@ export function normalizeApiBaseUrl(value: unknown): string {
   const raw = cleanString(value);
   if (!raw) return WECOM_APP_DEFAULT_API_BASE;
   if (!/^https?:\/\//iu.test(raw)) {
-    throw new WecomAppApiError("invalid-api-base", "API 代理地址必须是 http(s) 地址");
+    throw new WecomAppApiError("invalid-api-base", "API プロキシアドレス必须是 http(s) 地址");
   }
   return raw.replace(/\/+$/u, "");
 }

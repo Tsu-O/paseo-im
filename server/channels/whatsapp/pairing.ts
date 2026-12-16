@@ -106,7 +106,7 @@ export class WhatsappPairingSession implements PairingSession {
       try {
         this.status = { status: "pending", qrDataUrl: await this.deps.makeQr(update.qr) };
       } catch (error) {
-        this.status = { status: "failed", detail: `生成二维码失败: ${(error as Error).message}` };
+        this.status = { status: "failed", detail: `QRコード生成に失敗しました：${(error as Error).message}` };
       }
       return;
     }
@@ -122,7 +122,7 @@ export class WhatsappPairingSession implements PairingSession {
           await this.closeSocket();
           await this.spawnSocket();
         } catch (error) {
-          this.status = { status: "failed", detail: `WhatsApp 配对连接失败: ${(error as Error).message}` };
+          this.status = { status: "failed", detail: `WhatsApp ペアリング接続失败: ${(error as Error).message}` };
         }
         return;
       }
@@ -131,8 +131,8 @@ export class WhatsappPairingSession implements PairingSession {
         status: "failed",
         detail:
           status === this.#b.DisconnectReason.loggedOut
-            ? "WhatsApp 拒绝了本次配对，请稍后重新发起并再次扫码。"
-            : `WhatsApp 连接中断（status=${status ?? "未知"}），请重新发起配对。`,
+            ? "WhatsApp がこのペアリングを拒否しました。しばらくしてから再度開始し、QRコードをスキャンし直してください。"
+            : `WhatsApp 接続が中断されました（status=${status ?? "不明"}）。ペアリングをやり直してください。`,
       };
     }
   }
@@ -151,11 +151,11 @@ export class WhatsappPairingSession implements PairingSession {
         await hardenAuthDirectory(this.authDir);
       });
     } catch (error) {
-      this.status = { status: "failed", detail: `保存 WhatsApp 凭据失败: ${(error as Error).message}` };
+      this.status = { status: "failed", detail: `WhatsApp 認証情報の保存に失敗しました：${(error as Error).message}` };
       await this.closeSocket();
       return;
     }
-    this.status = { status: "ok", fields: { accountJid }, detail: "已关联 WhatsApp 设备。" };
+    this.status = { status: "ok", fields: { accountJid }, detail: "WhatsApp デバイスを連携しました。" };
     await this.closeSocket();
   }
 }

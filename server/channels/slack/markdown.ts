@@ -21,7 +21,7 @@ function transformInline(line: string): string {
           (_match: string, label: string, url: string) =>
             label ? `<${url}|${label}>` : `<${url}>`,
         )
-        // mrkdwn 用单标记：**粗体** → *粗体*，__斜体__ → _斜体_，~~删除~~ → ~删除~
+        // mrkdwn 用单标记：**粗体** → *粗体*，__斜体__ → _斜体_，~~削除~~ → ~削除~
         .replace(/\*\*([^\n*]+)\*\*/g, "*$1*")
         .replace(/__([^\n_]+)__/g, "_$1_")
         .replace(/~~([^\n~]+)~~/g, "~$1~");
@@ -69,7 +69,7 @@ export function toPlain(text: string): string {
  */
 export function splitMrkdwnChunks(text: string, limit: number): string[] {
   if (!Number.isInteger(limit) || limit < 1) {
-    throw new Error("分块上限必须为正整数");
+    throw new Error("チャンク上限は正の整数である必要があります");
   }
   if (text.length <= limit) return [text];
 

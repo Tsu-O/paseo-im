@@ -1,4 +1,4 @@
-/** QQ 渠道适配器测试：全部通过注入 fake 传输层运行，无真实网络。 */
+/** QQ 渠道适配器テスト：全部通過注入 fake 传输层运行，无真实网络。 */
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -138,7 +138,7 @@ async function makeCtx(overrides: { secrets?: Record<string, string> } = {}) {
     onError: (error) => errors.push(error),
   };
   const cleanup = async () => {
-    // 状态写入走 WriteChain 异步落盘；留出收尾窗口并容忍一次并发删除竞争。
+    // 状態写入走 WriteChain 异步落盘；留出收尾窗口并容忍一次并发削除竞争。
     await sleep(20);
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
@@ -450,7 +450,7 @@ describe("qq normalize", () => {
         "https://cos.ap-guangzhou.tencentcos.com/b/t.png",
         "https://p3-sign.ugcimg.cn/c/u.png",
       ],
-      "仅官方 CDN 后缀放行，伪后缀域名（evil.example）必须拒绝",
+      "仅官方 CDN 后缀放行，伪后缀ドメイン（evil.example）必须拒否",
     );
     assert.equal(harness.messages[1]!.media?.length, 3);
     await adapter.stop();
@@ -494,11 +494,11 @@ describe("qq normalize", () => {
     dispatch(socket, "GROUP_AT_MESSAGE_CREATE", groupFrame({ id: "OWN1", author: { member_openid: "M9", bot: true } }));
     dispatch(socket, "C2C_MESSAGE_CREATE", c2cFrame({ id: "N1", content: "" }));
     dispatch(socket, "C2C_MESSAGE_CREATE", c2cFrame({ id: "N2", content: "<@!1111>" }));
-    dispatch(socket, "C2C_MESSAGE_CREATE", c2cFrame({ id: "CMD1", content: "/状态" }));
+    dispatch(socket, "C2C_MESSAGE_CREATE", c2cFrame({ id: "CMD1", content: "/状態" }));
     await waitFor(() => harness.messages.length === 1, "command message");
     assert.deepEqual(
       { text: harness.messages[0]!.text, trigger: harness.messages[0]!.trigger },
-      { text: "/状态", trigger: { mention: true, replyToBot: false, command: true } },
+      { text: "/状態", trigger: { mention: true, replyToBot: false, command: true } },
     );
     await sleep(30);
     assert.equal(harness.messages.length, 1);

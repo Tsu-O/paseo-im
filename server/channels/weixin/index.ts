@@ -93,9 +93,9 @@ export interface WeixinDeps {
 const START_RETRY_DELAYS_MS = [1_000, 3_000, 5_000, 10_000, 30_000] as const;
 
 // qrUrl 是「扫码后打开」的落地链接（实测返回 text/html 落地页而非图片）——
-// 本地把它编码成标准二维码 PNG（同 WhatsApp 适配器的 qrcode.toDataURL 模式）。
+// 本地把它编码成标准二维码 PNG（同 WhatsApp 适配器的 qrcode.toDataURL モード）。
 // 旧实现 fetch 该链接会把 HTML 页面 base64 成 data:text/html 塞给 <Image>，
-// 手机端渲染为空白，配对永远出不了码。
+// 手机端渲染为空白，ペアリング永远出不了码。
 function defaultMakeQr(qrUrl: string): Promise<string> {
   return qrcode.toDataURL(qrUrl);
 }
@@ -190,18 +190,18 @@ export class WeixinAdapter implements ChannelAdapter {
     const token = nonEmptyString(this.ctx.secrets.token);
     if (!token) {
       throw new UserFacingError(
-        "缺少微信登录凭据（token）。请在 Paseo → IM 中移除该连接，重新扫码配对微信机器人。",
+        "缺少WeChat登录凭据（token）。请在 Paseo → IM 中移除该接続，再スキャンペアリングWeChat机器人。",
       );
     }
     try {
       normalizeWeixinBaseUrl(this.ctx.config.baseUrl ?? WEIXIN_QR_BASE_URL);
     } catch {
       throw new UserFacingError(
-        "微信连接地址不受信任：必须是 https 且属于 weixin.qq.com 或 wechat.com 域名。请检查连接的 baseUrl 配置。",
+        "WeChat接続地址不受信任：必须是 https 且属于 weixin.qq.com 或 wechat.com ドメイン。请检查接続的 baseUrl 配置。",
       );
     }
     if (this.ctx.signal.aborted) {
-      throw new UserFacingError("连接已停止，无法启动微信机器人。");
+      throw new UserFacingError("接続已停止，无法启动WeChat机器人。");
     }
     await mkdir(this.ctx.mediaDir, { recursive: true });
     await this.state.load();
@@ -228,7 +228,7 @@ export class WeixinAdapter implements ChannelAdapter {
     const local = this.local;
     this.started = false;
     this.local = null;
-    local?.abort(new Error("微信连接已停止"));
+    local?.abort(new Error("WeChat接続已停止"));
     clearTimeout(this.typing.timer ?? undefined);
     this.typing.timer = null;
     await this.monitorLoop?.catch(() => {});
@@ -243,7 +243,7 @@ export class WeixinAdapter implements ChannelAdapter {
           signal: AbortSignal.timeout(10_000),
         });
       } catch (error) {
-        this.ctx.log("warn", `通知微信服务停止失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `通知WeChat服务停止失败: ${(error as Error).message}`);
       }
     }
     await this.state.flush();
@@ -252,8 +252,8 @@ export class WeixinAdapter implements ChannelAdapter {
   /** Credential sanity probe for the settings screen. */
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     const token = nonEmptyString(this.ctx.secrets.token);
-    if (!token) return { ok: false, detail: "缺少微信登录凭据（token）。" };
-    if (this.started) return { ok: true, detail: "微信机器人已连接。" };
+    if (!token) return { ok: false, detail: "缺少WeChat登录凭据（token）。" };
+    if (this.started) return { ok: true, detail: "WeChat机器人已接続。" };
     try {
       const response = await this.deps.http("ilink/bot/msg/notifystart", { base_info: BASE_INFO }, {
         timeoutMs: 10_000,
@@ -264,17 +264,17 @@ export class WeixinAdapter implements ChannelAdapter {
         return {
           ok: false,
           detail: rejected === "-14"
-            ? "微信登录凭据已失效，请重新扫码配对。"
-            : `微信服务拒绝了连接测试（ret=${rejected}）。`,
+            ? "WeChat登录凭据已失效，请再スキャンペアリング。"
+            : `WeChat服务拒否了接続テスト（ret=${rejected}）。`,
         };
       }
       await this.deps.http("ilink/bot/msg/notifystop", { base_info: BASE_INFO }, {
         timeoutMs: 10_000,
         signal: AbortSignal.timeout(10_000),
       }).catch(() => {});
-      return { ok: true, detail: "微信服务连接正常。" };
+      return { ok: true, detail: "WeChat服务接続正常。" };
     } catch (error) {
-      return { ok: false, detail: `微信服务连接失败：${(error as Error).message}` };
+      return { ok: false, detail: `WeChat服务接続失败：${(error as Error).message}` };
     }
   }
 
@@ -308,7 +308,7 @@ export class WeixinAdapter implements ChannelAdapter {
         try {
           await this.accept(raw, signal);
         } catch (error) {
-          this.ctx.log("error", `处理微信消息失败: ${(error as Error).message}`);
+          this.ctx.log("error", `处理WeChat消息失败: ${(error as Error).message}`);
         }
       }
       const buf = nonEmptyString(response.get_updates_buf);
@@ -328,8 +328,8 @@ export class WeixinAdapter implements ChannelAdapter {
         throw new WeixinApiError(
           rejected === "-14" ? "stale-token" : "updates-rejected",
           rejected === "-14"
-            ? "微信登录凭据已失效，请移除该连接后重新扫码配对。"
-            : "微信消息同步请求被拒绝。",
+            ? "WeChat登录凭据已失效，请移除该接続后再スキャンペアリング。"
+            : "WeChat消息同步请求被拒否。",
           { providerCode: rejected },
         );
       }
@@ -354,8 +354,8 @@ export class WeixinAdapter implements ChannelAdapter {
           throw new WeixinApiError(
             rejected === "-14" ? "stale-token" : "start-rejected",
             rejected === "-14"
-              ? "微信登录凭据已失效，请移除该连接后重新扫码配对。"
-              : "微信账号连接启动失败，请稍后重试。",
+              ? "WeChat登录凭据已失效，请移除该接続后再スキャンペアリング。"
+              : "WeChat账号接続启动失败，请稍后重试。",
             { providerCode: rejected },
           );
         }
@@ -402,11 +402,11 @@ export class WeixinAdapter implements ChannelAdapter {
         contextToken,
         seq: message.seq,
         messageTimeMs: this.timestampOf(message, messageId, now),
-      }).catch((error) => this.ctx.log("warn", `保存微信会话凭据失败: ${(error as Error).message}`));
+      }).catch((error) => this.ctx.log("warn", `保存WeChat会话凭据失败: ${(error as Error).message}`));
     }
     if (runId) {
       void this.state.rememberInboundRun(messageId, sender, runId)
-        .catch((error) => this.ctx.log("warn", `记录微信消息上下文失败: ${(error as Error).message}`));
+        .catch((error) => this.ctx.log("warn", `记录WeChat消息上下文失败: ${(error as Error).message}`));
     }
     await this.state.markSeen(messageId);
     const replyTo = extractWeixinReplyReference(message);
@@ -467,7 +467,7 @@ export class WeixinAdapter implements ChannelAdapter {
         key = parseWeixinAesKey(source);
         url = weixinCdnDownloadUrl(asRecord(source.media));
       } catch (error) {
-        this.ctx.log("warn", `跳过不可解析的微信媒体项: ${(error as Error).message}`);
+        this.ctx.log("warn", `跳过不可解析的WeChat媒体项: ${(error as Error).message}`);
         continue;
       }
       try {
@@ -496,7 +496,7 @@ export class WeixinAdapter implements ChannelAdapter {
           name: isImage ? label : declaredName ?? label,
         });
       } catch (error) {
-        this.ctx.log("warn", `下载微信${isImage ? "图片" : "文件"}失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `下载WeChat${isImage ? "图片" : "文件"}失败: ${(error as Error).message}`);
         dropped += 1;
       }
     }
@@ -506,7 +506,7 @@ export class WeixinAdapter implements ChannelAdapter {
   async sendText(outbound: OutboundText): Promise<SendResult> {
     const signal = this.assertReady();
     const toUserId = nonEmptyString(outbound.chatId);
-    if (!toUserId) throw new UserFacingError("缺少发送目标（微信用户 ID）。");
+    if (!toUserId) throw new UserFacingError("缺少发送目标（WeChatユーザー ID）。");
     const text = nonEmptyString(outbound.text);
     if (!text) return {};
     signal.throwIfAborted();
@@ -564,7 +564,7 @@ export class WeixinAdapter implements ChannelAdapter {
         this.ctx.log("info", `sendmessage ok to=${toUserId} client=${clientId} bytes=${text.length}`);
         const rejected = rejectedProviderResponse(response);
         if (rejected) {
-          throw new WeixinApiError("send-rejected", "微信服务拒绝了回复消息。", { providerCode: rejected });
+          throw new WeixinApiError("send-rejected", "WeChat服务拒否了回复消息。", { providerCode: rejected });
         }
         return;
       } catch (error) {
@@ -581,7 +581,7 @@ export class WeixinAdapter implements ChannelAdapter {
   async sendMedia(outbound: OutboundMedia): Promise<SendResult> {
     const signal = this.assertReady();
     const toUserId = nonEmptyString(outbound.chatId);
-    if (!toUserId) throw new UserFacingError("缺少发送目标（微信用户 ID）。");
+    if (!toUserId) throw new UserFacingError("缺少发送目标（WeChatユーザー ID）。");
     signal.throwIfAborted();
     let bytes: Buffer;
     try {
@@ -614,7 +614,7 @@ export class WeixinAdapter implements ChannelAdapter {
       const uploadRejection = rejectedProviderResponse(upload);
       if (uploadRejection) {
         throw new WeixinSendError(
-          `微信服务拒绝了文件上传请求（ret=${uploadRejection}）。`,
+          `WeChat服务拒否了ファイルアップロード请求（ret=${uploadRejection}）。`,
           "upload-url-rejected",
           uploadRejection,
         );
@@ -626,7 +626,7 @@ export class WeixinAdapter implements ChannelAdapter {
       } catch (error) {
         throw toSendError(error instanceof WeixinApiError
           ? error
-          : new WeixinApiError("upload-failed", "微信文件上传失败。", { cause: error }));
+          : new WeixinApiError("upload-failed", "WeChatファイルアップロード失败。", { cause: error }));
       }
       signal.throwIfAborted();
       const media = {
@@ -651,7 +651,7 @@ export class WeixinAdapter implements ChannelAdapter {
       }, { timeoutMs: DEFAULT_TIMEOUT_MS, signal });
       const sendRejection = rejectedProviderResponse(response);
       if (sendRejection) {
-        throw new WeixinSendError("微信服务拒绝了文件消息。", "send-rejected", sendRejection);
+        throw new WeixinSendError("WeChat服务拒否了文件消息。", "send-rejected", sendRejection);
       }
     } catch (error) {
       // 与 sendText 同款：无 HTTP 结论/5xx 的模糊失败可能已送达，返回 uncertain。
@@ -663,7 +663,7 @@ export class WeixinAdapter implements ChannelAdapter {
       try {
         await this.sendText({ chatId: toUserId, text: outbound.caption!.trim() });
       } catch (error) {
-        this.ctx.log("warn", `发送微信媒体说明文字失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `发送WeChat媒体说明文字失败: ${(error as Error).message}`);
       }
     }
     return { messageId: clientId };
@@ -688,7 +688,7 @@ export class WeixinAdapter implements ChannelAdapter {
         }, { timeoutMs: TYPING_SEND_TIMEOUT_MS, signal: local.signal });
         const ret = response.ret;
         if (ret !== undefined && ret !== 0) {
-          throw new WeixinApiError("config-rejected", "微信服务拒绝了机器人配置请求。");
+          throw new WeixinApiError("config-rejected", "WeChat服务拒否了机器人配置请求。");
         }
         ticket = nonEmptyString(response.typing_ticket);
         if (!ticket) {
@@ -714,7 +714,7 @@ export class WeixinAdapter implements ChannelAdapter {
       this.clearTypingTimer();
       this.typing.stale = Boolean(this.typing.target && this.typing.ticket);
       this.typing.retryAt = this.deps.now() + TYPING_RETRY_DELAY_MS;
-      this.ctx.log("warn", `发送微信输入状态失败: ${(error as Error).message}`);
+      this.ctx.log("warn", `发送WeChat输入状態失败: ${(error as Error).message}`);
     }
   }
 
@@ -741,7 +741,7 @@ export class WeixinAdapter implements ChannelAdapter {
         if (generation !== this.typing.generation || !this.local || this.local.signal.aborted) return;
         this.typing.stale = Boolean(this.typing.target && this.typing.ticket);
         this.typing.retryAt = this.deps.now() + TYPING_RETRY_DELAY_MS;
-        this.ctx.log("warn", `微信输入状态保活失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `WeChat输入状態保活失败: ${(error as Error).message}`);
       });
     }, this.deps.typingKeepaliveMs);
     timer.unref?.();
@@ -766,7 +766,7 @@ export class WeixinAdapter implements ChannelAdapter {
       }, { timeoutMs: 5_000, signal });
     } catch (error) {
       if (!signal.aborted) {
-        this.ctx.log("warn", `取消微信输入状态失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `取消WeChat输入状態失败: ${(error as Error).message}`);
       }
     } finally {
       if (stale && this.typing.ticket === ticket) this.typing.ticket = null;
@@ -782,7 +782,7 @@ export class WeixinAdapter implements ChannelAdapter {
   private assertReady(): AbortSignal {
     const local = this.local;
     if (!this.started || !local) {
-      throw new UserFacingError("微信机器人未连接，无法发送消息。");
+      throw new UserFacingError("WeChat机器人未接続，无法发送消息。");
     }
     return local.signal;
   }
@@ -878,7 +878,7 @@ export function createPairingSession(
     return qrDataUrlCache;
   }
 
-  // —— 非阻塞交付：poll() 立即返回当前状态与二维码；pollLogin 长轮询转后台单飞。——
+  // —— 非阻塞交付：poll() 立即返回当前状態与二维码；pollLogin 长轮询转后台单飞。——
   // 旧行为在 poll() 里同步 await pollLogin（~30s）：客户端 1s 一发会堆起几十个并发
   // 长轮询，且首个二维码要 30s 后才送达（实机「一直准备中、无二维码」的根因）。
   let lastStatus: PairingStatus | null = null;
@@ -905,18 +905,18 @@ export function createPairingSession(
     if (status === "need_verifycode") {
       doc.phase = "pending";
       doc.verifyCode = undefined;
-      // 暂停后台轮询：不带配对码的空转会触发 verify_code_blocked 锁死，
-      // 必须等用户经 submitVerification 提交配对码后再继续。
+      // 暂停后台轮询：不带ペアリング码的空转会触发 verify_code_blocked 锁死，
+      // 必须等用户经 submitVerification 提交ペアリング码后再继续。
       waitingVerifyCode = true;
       lastStatus = {
         status: "pending",
-        detail: "微信要求配对码验证：请在微信中查看配对码，并在配对界面提交后继续。",
+        detail: "WeChat要求ペアリング码验证：请在WeChat中查看ペアリング码，并在ペアリング界面提交后继续。",
       };
       return;
     }
     if (status === "verify_code_blocked") {
       doc.phase = "failed";
-      doc.error = "配对码多次错误，请重新扫码生成新的二维码。";
+      doc.error = "ペアリング码多次错误，请再スキャン生成新的二维码。";
       lastStatus = { status: "failed", detail: doc.error };
       return;
     }
@@ -927,7 +927,7 @@ export function createPairingSession(
     }
     if (status === "binded_redirect") {
       doc.phase = "failed";
-      doc.error = "该微信账号已绑定其他客户端，请先解除绑定后重试。";
+      doc.error = "该WeChat账号已绑定其他客户端，请先解除绑定后重试。";
       lastStatus = { status: "failed", detail: doc.error };
       return;
     }
@@ -935,7 +935,7 @@ export function createPairingSession(
     const accountId = nonEmptyString(response.ilink_bot_id);
     const ownerUserId = nonEmptyString(response.ilink_user_id);
     if (!token || !accountId || !ownerUserId) {
-      throw new WeixinApiError("incomplete-login", "微信授权成功，但返回的账号凭据不完整。");
+      throw new WeixinApiError("incomplete-login", "WeChat授权成功，但返回的账号凭据不完整。");
     }
     doc.base = weixinBaseFromServer(response.baseurl, doc.base ?? WEIXIN_QR_BASE_URL);
     doc.phase = "ok";
@@ -963,9 +963,9 @@ export function createPairingSession(
           ? error.message
           : error instanceof Error
             ? error.message
-            : "微信配对失败。";
+            : "WeChatペアリング失败。";
         lastStatus = { status: "failed", detail: doc.error };
-        // 尽力落盘：测试清理/连接删除后 dataDir 可能已不存在，落盘失败不该炸后台任务。
+        // 尽力落盘：テスト清理/接続削除后 dataDir 可能已不存在，落盘失败不该炸后台任务。
         await persist().catch(() => {});
       }
     } finally {
@@ -980,7 +980,7 @@ export function createPairingSession(
       try {
         while (!stopped && !waitingVerifyCode && (doc.phase === "pending" || doc.phase === "scanned")) {
           await refreshLoginOnce();
-          // pollLogin 本身是微信侧长轮询（~25-30s）；仅在瞬时失败时补 1s 节流防打爆。
+          // pollLogin 本身是WeChat侧长轮询（~25-30s）；仅在瞬时失败时补 1s 节流防打爆。
           if (doc.phase === "pending") await sleep(1000).catch(() => {});
         }
       } finally {
@@ -993,14 +993,14 @@ export function createPairingSession(
     async start(): Promise<void> {
       try {
         await load();
-        // 仅续接进行中的配对（等待扫码/已扫码）；expired/failed 复位重开新登录，
-        // 否则「重新扫码」会永远续接一张已过期的死二维码。
+        // 仅续接进行中的ペアリング（等待扫码/已扫码）；expired/failed 复位重开新登录，
+        // 否则「再スキャン」会永远续接一张已过期的死二维码。
         if (doc.qrcode && (doc.phase === "pending" || doc.phase === "scanned")) return;
         const credentials = await beginLogin(http, { signal: controller?.signal });
         doc = { version: 1, phase: "pending", qrcode: credentials.qrcode, qrUrl: credentials.qrUrl, base: WEIXIN_QR_BASE_URL };
         await persist();
       } catch (error) {
-        controller?.abort(new Error("配对已取消"));
+        controller?.abort(new Error("ペアリング已取消"));
         if (error instanceof UserFacingError) throw error;
         if (error instanceof WeixinApiError) throw new UserFacingError(error.message);
         throw error;
@@ -1012,7 +1012,7 @@ export function createPairingSession(
         if (!doc.qrcode) await session.start();
         if (doc.phase === "ok") return { status: "ok", fields: doc.fields ?? {} };
         if (doc.phase === "expired") return { status: "expired" };
-        if (doc.phase === "failed") return { status: "failed", detail: doc.error ?? "微信配对失败。" };
+        if (doc.phase === "failed") return { status: "failed", detail: doc.error ?? "WeChatペアリング失败。" };
         ensureBackgroundLogin();
         const dataUrl = await qrDataUrl();
         if (doc.phase === "scanned") return { status: "scanned" };
@@ -1031,20 +1031,20 @@ export function createPairingSession(
 
     async stop(): Promise<void> {
       stopped = true;
-      controller?.abort(new Error("配对已取消"));
+      controller?.abort(new Error("ペアリング已取消"));
       controller = null;
-      // 等后台单飞彻底静止再返回：调用方（manager 停会话/测试清理）之后才可安全
-      // 删除 dataDir，杜绝幽灵 persist 与目录删除竞态。
+      // 等后台单飞彻底静止再返回：调用方（manager 停会话/テスト清理）之后才可安全
+      // 削除 dataDir，杜绝幽灵 persist 与目录削除竞态。
       await backgroundLogin?.catch(() => {});
     },
 
     async submitVerification(code: string): Promise<void> {
       const value = nonEmptyString(code);
-      if (!value) throw new UserFacingError("配对码不能为空。");
+      if (!value) throw new UserFacingError("ペアリング码不能为空。");
       await load();
       doc.verifyCode = value;
       await persist();
-      // 解除 need_verifycode 暂停，携带配对码恢复后台长轮询。
+      // 解除 need_verifycode 暂停，携带ペアリング码恢复后台长轮询。
       waitingVerifyCode = false;
       lastStatus = null;
       ensureBackgroundLogin();
@@ -1064,11 +1064,11 @@ export const definition: ChannelDefinition<WeixinConnection> = {
     requireFields(CHANNEL_SPECS.weixin.fields, fields);
     const { config, secrets } = defaultConfigure("weixin", fields);
     if (!secrets.token) {
-      throw new UserFacingError("缺少微信登录凭据（token），请通过扫码配对获取。");
+      throw new UserFacingError("缺少WeChat登录凭据（token），请通過QR ペアリング获取。");
     }
     const accountId = nonEmptyString(config.accountId);
     if (!accountId) {
-      throw new UserFacingError("缺少微信账号 ID（accountId），请通过扫码配对获取。");
+      throw new UserFacingError("缺少WeChat账号 ID（accountId），请通過QR ペアリング获取。");
     }
     const result: Record<string, unknown> = { accountId };
     const ownerUserId = nonEmptyString(config.ownerUserId);
@@ -1079,7 +1079,7 @@ export const definition: ChannelDefinition<WeixinConnection> = {
         normalizeWeixinBaseUrl(baseUrl);
       } catch {
         throw new UserFacingError(
-          "微信连接地址不受信任：必须是 https 且属于 weixin.qq.com 或 wechat.com 域名。",
+          "WeChat接続地址不受信任：必须是 https 且属于 weixin.qq.com 或 wechat.com ドメイン。",
         );
       }
       result.baseUrl = baseUrl;

@@ -45,7 +45,7 @@ export class WecomAppTokenCache {
       this.#pending = this.#fetchToken(signal)
         .then((payload) => {
           const token = cleanString(payload.access_token);
-          if (!token) throw new WecomAppApiError("token-missing", "企业微信没有返回 access_token，请检查 CorpID 与应用 Secret");
+          if (!token) throw new WecomAppApiError("token-missing", "WeCom没有返回 access_token，请检查 CorpID 与アプリ Secret");
           const lifetime = Number(payload.expires_in);
           const margin = Number.isFinite(lifetime) && lifetime > 300 ? lifetime - 300 : 3_600;
           this.#value = token;
@@ -135,7 +135,7 @@ export class WecomAppApi {
           // 必须按 bad-response 抛错（5xx/429 保持可重试语义）。
           throw new WecomAppApiError(
             "bad-response",
-            `企业微信 API 返回了无法解析的内容（HTTP ${response.status}）`,
+            `WeCom API 返回了无法解析的内容（HTTP ${response.status}）`,
             { transient: response.status >= 500 || response.status === 429 },
           );
         }
@@ -143,7 +143,7 @@ export class WecomAppApi {
       if (!response.ok && !payload.errcode) {
         throw new WecomAppApiError(
           "bad-status",
-          `企业微信 API 请求失败（HTTP ${response.status}）`,
+          `WeCom API 请求失败（HTTP ${response.status}）`,
           { transient: response.status >= 500 || response.status === 429 },
         );
       }
@@ -151,11 +151,11 @@ export class WecomAppApi {
     } catch (error) {
       if (error instanceof WecomAppApiError) throw error;
       if (signal?.aborted || controller.signal.aborted) {
-        throw new WecomAppApiError("api-aborted", "企业微信 API 请求已取消", { transient: true });
+        throw new WecomAppApiError("api-aborted", "WeCom API 请求已取消", { transient: true });
       }
       throw new WecomAppApiError(
         "network-failed",
-        `企业微信 API 网络请求失败：${error instanceof Error ? error.message : String(error)}`,
+        `WeCom API 网络请求失败：${error instanceof Error ? error.message : String(error)}`,
         { transient: true },
       );
     } finally {
@@ -166,10 +166,10 @@ export class WecomAppApi {
 
   #apiError(errcode: number, errmsg: unknown): WecomAppApiError {
     const code = String(errcode);
-    const message = `企业微信 API 调用失败（${code}：${cleanString(errmsg) ?? "unknown"}）`;
+    const message = `WeCom API 调用失败（${code}：${cleanString(errmsg) ?? "unknown"}）`;
     const providerCode = code;
     if (errcode === 60020) {
-      return new WecomAppApiError("trusted-ip", `${message}。请在企业微信后台将该服务器公网 IP 加入“企业可信 IP”`, { providerCode });
+      return new WecomAppApiError("trusted-ip", `${message}。请在WeCom后台将该服务器公网 IP 加入“企业可信 IP”`, { providerCode });
     }
     if (errcode === 81013) {
       return new WecomAppApiError("invalid-user", `${message}。userid 或 chatid 不存在，请检查应用可见范围与会话`, { providerCode });
@@ -178,7 +178,7 @@ export class WecomAppApi {
       return new WecomAppApiError("invalid-agent", `${message}。agentid 不合法，请核对自建应用 AgentId`, { providerCode });
     }
     if (errcode === 40001 || errcode === 41001 || errcode === 42001 || errcode === 40014) {
-      return new WecomAppApiError("bad-credential", `${message}。请检查 CorpID 与应用 Secret 是否正确`, { providerCode });
+      return new WecomAppApiError("bad-credential", `${message}。请检查 CorpID 与アプリ Secret 是否正确`, { providerCode });
     }
     return new WecomAppApiError("api-failed", message, { providerCode, transient: errcode === -1 });
   }
@@ -327,7 +327,7 @@ export class WecomAppApi {
       if (!response.ok) {
         throw new WecomAppApiError(
           "download-failed",
-          `企业微信媒体下载失败（HTTP ${response.status}）`,
+          `WeCom媒体下载失败（HTTP ${response.status}）`,
           { transient: response.status >= 500 || response.status === 429 },
         );
       }
@@ -351,7 +351,7 @@ export class WecomAppApi {
       if (error instanceof WecomAppApiError) throw error;
       throw new WecomAppApiError(
         "network-failed",
-        `企业微信媒体下载失败：${error instanceof Error ? error.message : String(error)}`,
+        `WeCom媒体下载失败：${error instanceof Error ? error.message : String(error)}`,
         { transient: true },
       );
     } finally {

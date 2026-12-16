@@ -31,7 +31,7 @@ import { WhatsappStateStore, type MessageKeyRef } from "./state.ts";
 
 /** WhatsApp hard limit for a single text message. */
 const MAX_CHUNK_CHARS = 4_000;
-/** 统一媒体上限：入站文档下载与出站 sendMedia 都按 100MB 前置拒绝，避免
+/** 统一媒体上限：入站文档下载与出站 sendMedia 都按 100MB 前置拒否，避免
  * 无界文件读入内存。 */
 const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 /** messages.upsert type "append" only replays history this recently. */
@@ -231,13 +231,13 @@ export class WhatsappAdapter implements ChannelAdapter {
   constructor(ctx: AdapterContext<WhatsappConnection>, deps?: WhatsappDeps) {
     this.ctx = ctx;
     if (deps) this.deps = deps;
-    this.store = new WhatsappStateStore(ctx.dataDir, (error) => ctx.log("error", `写入 WhatsApp 状态失败: ${error.message}`));
+    this.store = new WhatsappStateStore(ctx.dataDir, (error) => ctx.log("error", `WhatsApp 状態の書き込みに失敗しました：${error.message}`));
     this.authDir = join(ctx.dataDir, AUTH_DIR_NAME);
     this.accountJids = [ctx.config.accountJid];
   }
 
   async start(): Promise<void> {
-    if (this.stopped) throw new AdapterStartError("WhatsApp 适配器已停止，无法再次启动。");
+    if (this.stopped) throw new AdapterStartError("WhatsApp アダプターは停止しており、再起動できません。");
     this.deps ??= await makeDefaultDeps();
     this.#b = await baileys();
     let entries: string[];
@@ -245,12 +245,12 @@ export class WhatsappAdapter implements ChannelAdapter {
       entries = await readdir(this.authDir);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new UserFacingError("WhatsApp 尚未配对：请先在 Paseo → IM 设置中扫码关联设备，再启用此连接。");
+        throw new UserFacingError("WhatsApp はまだペアリングされていません。まず Paseo → IM 設定でQRコードをスキャンしてデバイスを連携し、この接続を有効化してください。");
       }
-      throw new AdapterStartError(`无法读取 WhatsApp 认证目录 ${this.authDir}: ${(error as Error).message}`);
+      throw new AdapterStartError(`WhatsApp 認証ディレクトリ ${this.authDir} を読み取れません：${(error as Error).message}`);
     }
     if (entries.length === 0) {
-      throw new UserFacingError("WhatsApp 凭据为空：请先在 Paseo → IM 设置中扫码关联设备，再启用此连接。");
+      throw new UserFacingError("WhatsApp 認証情報が空です。まず Paseo → IM 設定でQRコードをスキャンしてデバイスを連携し、この接続を有効化してください。");
     }
     await this.store.load();
     await this.spawnSocket();
@@ -272,7 +272,7 @@ export class WhatsappAdapter implements ChannelAdapter {
 
   private async spawnSocket(): Promise<void> {
     const { state, saveCreds } = await this.deps.loadAuthState(this.authDir);
-    // 对齐 pairing 侧：baileys 装载/落盘凭据用默认 umask，链接设备的 key 文件
+    // 对齐 pairing 侧：baileys 装载/落盘凭据用デフォルト umask，链接设备的 key 文件
     // 可能 world-readable；每次起 socket 前先收敛目录与文件权限。
     await hardenAuthDirectory(this.authDir);
     this.creds = { state, saveCreds };
@@ -318,7 +318,7 @@ export class WhatsappAdapter implements ChannelAdapter {
       await this.creds.saveCreds();
       await hardenAuthDirectory(this.authDir);
     } catch (error) {
-      this.ctx.log("error", `保存 WhatsApp 凭据失败: ${(error as Error).message}`);
+      this.ctx.log("error", `WhatsApp 認証情報の保存に失敗しました：${(error as Error).message}`);
     }
     this.refreshAccountIdentity();
   }
@@ -328,18 +328,18 @@ export class WhatsappAdapter implements ChannelAdapter {
     if (update.connection === "open") {
       this.reconnectAttempt = 0;
       this.refreshAccountIdentity();
-      this.ctx.log("info", "WhatsApp 已连接。");
+      this.ctx.log("info", "WhatsApp に接続しました。");
       return;
     }
     if (update.connection === "close") {
       const status = disconnectStatus(update.lastDisconnect?.error);
       if (status === this.#b!.DisconnectReason.loggedOut) {
-        // 账号在此设备上已登出：重连无意义，需要用户重新扫码。
+        // 账号在此设备上已登出：重连无意义，需要用户再スキャン。
         this.generation += 1;
         const socket = this.socket;
         this.socket = undefined;
         void Promise.resolve(socket?.end(undefined)).catch(() => {});
-        this.ctx.onError(new UserFacingError("WhatsApp 设备已被移除或已退出登录，请在 Paseo → IM 设置中重新扫码配对。"));
+        this.ctx.onError(new UserFacingError("WhatsApp デバイスが削除されたかログアウトしました。Paseo → IM 設定で再度スキャンしてペアリングしてください。"));
         return;
       }
       void this.scheduleReconnect(status);
@@ -353,7 +353,7 @@ export class WhatsappAdapter implements ChannelAdapter {
       while (!this.stopped && !this.ctx.signal.aborted) {
         const seconds = BACKOFF_SECONDS[Math.min(this.reconnectAttempt, BACKOFF_SECONDS.length - 1)];
         this.reconnectAttempt = Math.min(this.reconnectAttempt + 1, BACKOFF_SECONDS.length - 1);
-        this.ctx.log("warn", `WhatsApp 连接断开（status=${status ?? "未知"}），${seconds} 秒后重连。`);
+        this.ctx.log("warn", `WhatsApp 接続切断（status=${status ?? "不明"}）。${seconds} 秒後に再接続します。`);
         await sleep(seconds * 1_000, this.ctx.signal);
         if (this.stopped) return;
         try {
@@ -420,7 +420,7 @@ export class WhatsappAdapter implements ChannelAdapter {
         try {
           media.push(await this.downloadMedia(message, source));
         } catch (error) {
-          this.ctx.log("warn", `WhatsApp 媒体下载失败: ${(error as Error).message}`);
+          this.ctx.log("warn", `WhatsApp メディアダウンロードに失敗しました：${(error as Error).message}`);
         }
       }
       const out: NormalizedMessage = { ...normalized.base };
@@ -428,7 +428,7 @@ export class WhatsappAdapter implements ChannelAdapter {
       if (!out.text && media.length === 0) return;
       this.ctx.onMessage(out);
     } catch (error) {
-      this.ctx.log("error", `处理 WhatsApp 消息失败: ${(error as Error).message}`);
+      this.ctx.log("error", `WhatsApp メッセージの処理に失敗しました：${(error as Error).message}`);
     }
   }
 
@@ -449,18 +449,18 @@ export class WhatsappAdapter implements ChannelAdapter {
       const options: MediaDownloadOptions = { options: { signal: this.ctx.signal } };
       const buffer = await this.deps.download(message, options);
       if (buffer.length > maxBytes) {
-        throw new Error(`图片超过 ${settings.imageMaxDownloadMb} MB 下载上限`);
+        throw new Error(`画像がダウンロード上限 ${settings.imageMaxDownloadMb} MB を超えています`);
       }
       return this.writeMediaFile(buffer, source);
     }
-    // 文档没有平台侧配额：先按声明大小前置拒绝（sender 可谎报，下载后再校验）。
+    // 文档没有平台侧配额：先按声明大小前置拒否（sender 可谎报，下载后再校验）。
     if (source.size !== undefined && source.size > MAX_MEDIA_BYTES) {
-      throw new UserFacingError(`文件超过 WhatsApp 100MB 上限（${Math.ceil(source.size / (1024 * 1024))}MB），未下载。`);
+      throw new UserFacingError(`ファイルが WhatsApp 100MB 上限を超えています（${Math.ceil(source.size / (1024 * 1024))}MB）。ダウンロードしませんでした。`);
     }
     const options: MediaDownloadOptions = { options: { signal: this.ctx.signal } };
     const buffer = await this.deps.download(message, options);
     if (buffer.length > MAX_MEDIA_BYTES) {
-      throw new UserFacingError(`文件超过 WhatsApp 100MB 上限，未保存。`);
+      throw new UserFacingError(`ファイルが WhatsApp 100MB 上限を超えているため保存しませんでした。`);
     }
     return this.writeMediaFile(buffer, source);
   }
@@ -486,7 +486,7 @@ export class WhatsappAdapter implements ChannelAdapter {
 
   private requireSocket(): WhatsappSocket {
     if (this.stopped || !this.socket) {
-      throw new UserFacingError("WhatsApp 未连接：请检查网络或重新启用此连接。");
+      throw new UserFacingError("WhatsApp 未接続です。ネットワークを確認するか、この接続を再度有効化してください。");
     }
     return this.socket;
   }
@@ -527,7 +527,7 @@ export class WhatsappAdapter implements ChannelAdapter {
     const socket = this.requireSocket();
     const record = this.store.ownKey(messageId);
     if (!record?.key) {
-      throw new UserFacingError(`无法编辑消息：未找到消息 ${messageId} 的原始 key（可能已超出记忆范围）。`);
+      throw new UserFacingError(`メッセージを編集できません：メッセージ ${messageId} の元の key が見つかりません（記憶範囲を超えた可能性）。`);
     }
     // Baileys edits need the original full message key, not an edit envelope id.
     await socket.sendMessage(chatId, { text: this.render(text), edit: record.key });
@@ -535,12 +535,12 @@ export class WhatsappAdapter implements ChannelAdapter {
 
   async sendMedia(outbound: OutboundMedia): Promise<SendResult> {
     const socket = this.requireSocket();
-    // 前置拒绝超大媒体，避免整文件读入内存后才失败。
+    // 前置拒否超大媒体，避免整文件读入内存后才失败。
     const { size } = await stat(outbound.path).catch((error: NodeJS.ErrnoException) => {
-      throw new UserFacingError(`无法读取待发送的${outbound.kind === "image" ? "图片" : "文件"} ${outbound.path}：${error.message}`);
+      throw new UserFacingError(`送信予定の${outbound.kind === "image" ? "画像" : "ファイル"} ${outbound.path} を読み取れません：${error.message}`);
     });
     if (size > MAX_MEDIA_BYTES) {
-      throw new UserFacingError(`待发送的${outbound.kind === "image" ? "图片" : "文件"}超过 WhatsApp 100MB 上限，未发送。`);
+      throw new UserFacingError(`送信予定の${outbound.kind === "image" ? "画像" : "ファイル"}が WhatsApp 100MB 上限を超えているため送信しませんでした。`);
     }
     const buffer = await readFile(outbound.path);
     const platformId = this.reserveOutboundId(outbound.chatId);
@@ -568,13 +568,13 @@ export class WhatsappAdapter implements ChannelAdapter {
     try {
       await socket.readMessages([key]);
     } catch (error) {
-      this.ctx.log("warn", `标记已读失败: ${(error as Error).message}`);
+      this.ctx.log("warn", `既読マークに失敗しました：${(error as Error).message}`);
     }
   }
 
   async sendTyping(chatId: string): Promise<void> {
     if (this.stopped || !this.socket) {
-      this.ctx.log("warn", "WhatsApp 未连接，无法发送输入状态。");
+      this.ctx.log("warn", "WhatsApp 未接続のため、入力状態を送信できません。");
       return;
     }
     const socket = this.socket;
@@ -586,7 +586,7 @@ export class WhatsappAdapter implements ChannelAdapter {
     try {
       await socket.sendPresenceUpdate("composing", chatId);
     } catch (error) {
-      this.ctx.log("warn", `发送输入状态失败: ${(error as Error).message}`);
+      this.ctx.log("warn", `入力状態の送信に失敗しました：${(error as Error).message}`);
       return;
     }
     const startedAt = Date.now();
@@ -606,10 +606,10 @@ export class WhatsappAdapter implements ChannelAdapter {
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     try {
       const entries = await readdir(this.authDir);
-      if (entries.length === 0) return { ok: false, detail: "尚未扫码配对。" };
-      return { ok: true, detail: "已配对，凭据就绪。" };
+      if (entries.length === 0) return { ok: false, detail: "まだQRペアリングされていません。" };
+      return { ok: true, detail: "已ペアリング，凭据準備完了。" };
     } catch {
-      return { ok: false, detail: "尚未扫码配对：请先在 Paseo → IM 设置中扫码关联设备。" };
+      return { ok: false, detail: "まだQRペアリングされていません。まず Paseo → IM 設定でQRコードをスキャンしてデバイスを連携してください。" };
     }
   }
 

@@ -22,15 +22,15 @@ export const definition: ChannelDefinition<MatrixConnection> = {
     requireFields(CHANNEL_SPECS.matrix.fields, fields);
     const homeserver = homeserverUrl(fields.homeserver ?? "");
     if (!homeserver) {
-      throw new UserFacingError("Homeserver 地址无效，请填写形如 https://matrix.example.org 的地址。");
+      throw new UserFacingError("Homeserver アドレスが無効です。https://matrix.example.org のようなアドレスを入力してください。");
     }
     const userId = (fields.userId ?? "").trim();
     if (!isMatrixUserId(userId)) {
-      throw new UserFacingError("用户 ID 需形如 @bot:example.org，请核对后重新填写。");
+      throw new UserFacingError("ユーザー ID は @bot:example.org の形式である必要があります。確認して入力し直してください。");
     }
     const { config, secrets } = defaultConfigure("matrix", fields);
     if (!secrets.accessToken && !secrets.password) {
-      throw new UserFacingError("Access Token 与密码至少填写一项（二选一）。");
+      throw new UserFacingError("Access Token 与パスワード至少填写一项（二选一）。");
     }
     return {
       config: { ...config, homeserver, userId, authMode: secrets.accessToken ? "token" : "password" },

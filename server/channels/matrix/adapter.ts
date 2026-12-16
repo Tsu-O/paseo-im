@@ -117,10 +117,10 @@ export class MatrixAdapter implements ChannelAdapter {
     if (this.started) return;
     const cfg = this.ctx.config;
     if (!homeserverUrl(cfg.homeserver)) {
-      throw new UserFacingError("Homeserver 地址无效，请填写形如 https://matrix.example.org 的地址。");
+      throw new UserFacingError("Homeserver アドレスが無効です。https://matrix.example.org のようなアドレスを入力してください。");
     }
     if (!isMatrixUserId(cfg.userId)) {
-      throw new UserFacingError("用户 ID 需形如 @bot:example.org，请核对连接设置。");
+      throw new UserFacingError("ユーザー ID は @bot:example.org の形式である必要があります。接続設定を確認してください。");
     }
     this.state = (await readJson<MatrixState>(this.statePath, parseState)) ?? { version: 1, dmRooms: [], seen: [] };
     for (const roomId of this.state.dmRooms) this.dmRooms.add(roomId);
@@ -160,12 +160,12 @@ export class MatrixAdapter implements ChannelAdapter {
     const password = this.ctx.secrets.password ?? "";
     if (cfg.authMode === "token") {
       if (!tokenSecret) {
-        throw new UserFacingError("缺少 Access Token：请在 Element 客户端「设置 → 帮助与关于 → 访问令牌」中获取后填入连接凭据。");
+        throw new UserFacingError("Access Token がありません。Element クライアントの「設定 → ヘルプと情報 → アクセストークン」で取得し、接続の認証情報に入力してください。");
       }
       this.accessToken = tokenSecret;
     } else {
-      // password 模式：优先复用持久化会话；whoami 永久失败（401/M_UNKNOWN_TOKEN
-      // 类，会话已被服务器吊销）时清掉 session 用密码重登一次再验证。token 模式不变。
+      // password モード：优先复用持久化会话；whoami 永久失败（401/M_UNKNOWN_TOKEN
+      // 类，会话已被服务器吊销）时清掉 session 用パスワード重登一次再验证。token モード不变。
       const savedToken = this.state.session?.accessToken;
       if (savedToken) {
         this.accessToken = savedToken;
@@ -178,11 +178,11 @@ export class MatrixAdapter implements ChannelAdapter {
           this.accessToken = "";
           this.stateSignature = ""; // 会话变更必须落盘
           await this.persistState();
-          this.ctx.log("warn", "已保存的 Matrix 会话已失效，正在用密码重新登录。");
+          this.ctx.log("warn", "保存済み的 Matrix 会话已失效，正在用パスワード重新登录。");
         }
       }
       if (!password) {
-        throw new UserFacingError("缺少密码：请在连接凭据中填写密码，或改用 Access Token 登录。");
+        throw new UserFacingError("パスワードがありません。接続の認証情報にパスワードを入力するか、Access Token ログインに切り替えてください。");
       }
       let login: Record<string, unknown>;
       try {
@@ -196,7 +196,7 @@ export class MatrixAdapter implements ChannelAdapter {
         throw this.asCredentialError(error);
       }
       const accessToken = typeof login.access_token === "string" ? login.access_token : "";
-      if (!accessToken) throw new UserFacingError("Matrix 登录未返回 access_token，请检查用户名与密码。");
+      if (!accessToken) throw new UserFacingError("Matrix ログインが access_token を返しませんでした。ユーザー名とパスワードを確認してください。");
       this.accessToken = accessToken;
       this.state.session = {
         accessToken,
@@ -215,9 +215,9 @@ export class MatrixAdapter implements ChannelAdapter {
   private async assertIdentity(): Promise<void> {
     const whoami = await this.deps.rest("GET", "/account/whoami", undefined, this.requestSignal());
     const verified = typeof whoami.user_id === "string" ? whoami.user_id : "";
-    if (!verified) throw new UserFacingError("Matrix whoami 未返回 user_id，请检查凭据是否正确。");
+    if (!verified) throw new UserFacingError("Matrix whoami が user_id を返しませんでした。認証情報が正しいか確認してください。");
     if (verified.toLowerCase() !== this.ctx.config.userId.trim().toLowerCase()) {
-      throw new UserFacingError(`凭据对应的用户 ${verified} 与配置的用户 ${this.ctx.config.userId} 不一致，请核对连接设置。`);
+      throw new UserFacingError(`認証情報のユーザー ${verified} と設定されたユーザー ${this.ctx.config.userId} が一致しません。接続設定を確認してください。`);
     }
     this.botUserId = verified;
   }
@@ -226,9 +226,9 @@ export class MatrixAdapter implements ChannelAdapter {
     if (error instanceof UserFacingError) return error;
     const detail = error instanceof Error ? error.message : String(error);
     if (error instanceof MatrixApiError && error.permanent) {
-      return new UserFacingError(`Matrix 认证失败（${error.errcode ?? "认证错误"}）：请更新 Access Token 或密码后重试。`);
+      return new UserFacingError(`Matrix 認証に失敗しました（${error.errcode ?? "認証エラー"}）。Access Token またはパスワードを更新して再試行してください。`);
     }
-    return new UserFacingError(`Matrix 连接失败：${detail}`);
+    return new UserFacingError(`Matrix 接続に失敗しました：${detail}`);
   }
 
   private requestSignal(): AbortSignal {
@@ -247,7 +247,7 @@ export class MatrixAdapter implements ChannelAdapter {
           if (!this.authFailed) {
             this.authFailed = true;
             this.ctx.onError(new UserFacingError(
-              `Matrix 访问令牌已失效（${error.errcode ?? "认证错误"}），请在连接设置中更新凭据。`,
+              `Matrix アクセストークンが失効しています（${error.errcode ?? "認証エラー"}）。接続設定で認証情報を更新してください。`,
             ));
           }
           return;
@@ -345,7 +345,7 @@ export class MatrixAdapter implements ChannelAdapter {
       // join 失败绝不向上抛：抛出会中断 sync、next_batch 不落盘，单个坏邀请会
       // 无限阻塞全部摄取。永久失败标记已处理；其余退避后由后续 sync 重试。
       const permanent = error instanceof MatrixApiError && error.permanent;
-      this.ctx.log("warn", `Matrix 加入房间 ${roomId} 失败：${error instanceof Error ? error.message : String(error)}`);
+      this.ctx.log("warn", `Matrix ルーム ${roomId} への参加に失敗しました：${error instanceof Error ? error.message : String(error)}`);
       if (permanent) {
         this.inviteHandled.add(roomId);
         this.inviteRetryAt.delete(roomId);
@@ -366,7 +366,7 @@ export class MatrixAdapter implements ChannelAdapter {
     if (event.type === "m.room.encrypted") {
       if (!this.warnedEncrypted.has(roomId)) {
         this.warnedEncrypted.add(roomId);
-        this.ctx.log("warn", `房间 ${roomId} 的消息已加密，暂不支持 E2EE，已跳过。`);
+        this.ctx.log("warn", `ルーム ${roomId} のメッセージは暗号化されています。E2EE は未対応のためスキップしました。`);
       }
       return;
     }
@@ -394,7 +394,7 @@ export class MatrixAdapter implements ChannelAdapter {
         const path = await this.writeMediaFile(eventId, outcome.download, bytes);
         draft.media = [{ kind: outcome.download.kind, path, mime: mime ?? outcome.download.mime, name: outcome.download.name }];
       } catch (error) {
-        this.ctx.log("warn", `Matrix 媒体下载失败：${error instanceof Error ? error.message : String(error)}`);
+        this.ctx.log("warn", `Matrix メディアダウンロードに失敗しました：${error instanceof Error ? error.message : String(error)}`);
         draft.media = undefined;
       }
     }
@@ -535,7 +535,7 @@ export class MatrixAdapter implements ChannelAdapter {
   }
 
   async streamStart(chatId: string, threadId?: string): Promise<{ streamId: string }> {
-    const content: Record<string, unknown> = { ...textContent("正在处理…") };
+    const content: Record<string, unknown> = { ...textContent("処理中…") };
     if (threadId) {
       content["m.relates_to"] = {
         rel_type: "m.thread",
@@ -545,16 +545,16 @@ export class MatrixAdapter implements ChannelAdapter {
       };
     }
     const eventId = await this.sendContent(chatId, content);
-    if (!eventId) throw new UserFacingError("Matrix 未返回消息 ID，无法开始进度更新。");
+    if (!eventId) throw new UserFacingError("Matrix がメッセージ ID を返さなかったため、進行更新を開始できません。");
     this.rememberOwnMessage(eventId);
-    this.cacheRecent(eventId, this.botUserId, "正在处理…");
+    this.cacheRecent(eventId, this.botUserId, "処理中…");
     this.streams.set(eventId, { chatId, lastText: "" });
     return { streamId: eventId };
   }
 
   async streamAppend(streamId: string, text: string): Promise<void> {
     const session = this.streams.get(streamId);
-    if (!session) throw new UserFacingError("进度流不存在或已结束，无法继续编辑。");
+    if (!session) throw new UserFacingError("進行ストリームが存在しないか終了しているため、編集を続行できません。");
     if (text === session.lastText) return;
     await this.sendContent(session.chatId, editContent(text, streamId));
     session.lastText = text;
@@ -562,7 +562,7 @@ export class MatrixAdapter implements ChannelAdapter {
 
   async streamFinish(streamId: string, text: string): Promise<{ messageId?: string }> {
     const session = this.streams.get(streamId);
-    if (!session) throw new UserFacingError("进度流不存在或已结束，无法写回最终文本。");
+    if (!session) throw new UserFacingError("進行ストリームが存在しないか終了しているため、最終テキストを書き戻せません。");
     if (text !== session.lastText) {
       await this.sendContent(session.chatId, editContent(text, streamId));
       session.lastText = text;
@@ -634,9 +634,9 @@ export class MatrixAdapter implements ChannelAdapter {
       const cfg = this.ctx.config;
       const token = (this.ctx.secrets.accessToken ?? "").trim() || this.state.session?.accessToken || "";
       if (!token) {
-        // token 缺失但有密码：试一次 /login 验证凭据有效性。
+        // token 缺失但有パスワード：试一次 /login 验证凭据有效性。
         const password = this.ctx.secrets.password ?? "";
-        if (!password) return { ok: false, detail: "尚未配置 Access Token，且无已保存的登录会话或密码。" };
+        if (!password) return { ok: false, detail: "Access Token が未設定で、保存済みのログインセッションまたはパスワードもありません。" };
         const login = await this.deps.rest("POST", "/login", {
           type: "m.login.password",
           identifier: { type: "m.id.user", user: cfg.userId },
@@ -644,18 +644,18 @@ export class MatrixAdapter implements ChannelAdapter {
           initial_device_display_name: "Paseo IM",
         }, this.requestSignal());
         const loginToken = typeof login.access_token === "string" ? login.access_token : "";
-        if (!loginToken) return { ok: false, detail: "Matrix 登录未返回 access_token，请检查用户名与密码。" };
+        if (!loginToken) return { ok: false, detail: "Matrix ログインが access_token を返しませんでした。ユーザー名とパスワードを確認してください。" };
         this.accessToken = loginToken;
       } else {
         this.accessToken = token;
       }
       const whoami = await this.deps.rest("GET", "/account/whoami", undefined, this.requestSignal());
       const userId = typeof whoami.user_id === "string" ? whoami.user_id : "";
-      if (!userId) return { ok: false, detail: "whoami 未返回 user_id。" };
+      if (!userId) return { ok: false, detail: "whoami が user_id を返しませんでした。" };
       if (userId.toLowerCase() !== cfg.userId.trim().toLowerCase()) {
-        return { ok: false, detail: `凭据对应用户 ${userId} 与配置用户 ${cfg.userId} 不一致。` };
+        return { ok: false, detail: `認証情報のユーザー ${userId} と設定されたユーザー ${cfg.userId} が一致しません。` };
       }
-      return { ok: true, detail: `已连接 ${userId}` };
+      return { ok: true, detail: `${userId} に接続しました` };
     } catch (error) {
       return { ok: false, detail: error instanceof Error ? error.message : String(error) };
     }

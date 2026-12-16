@@ -36,7 +36,7 @@ export class SlackApiError extends Error {
 }
 
 /** Minimal Socket Mode socket surface accepted from dependency injection
- * (真实实现为全局 WebSocket，测试注入 EventEmitter 风格的 fake)。 */
+ * (真实实现为全局 WebSocket，テスト注入 EventEmitter 风格的 fake)。 */
 export interface SlackSocketEvent {
   data?: unknown;
   code?: number;
@@ -74,27 +74,27 @@ export function socketEventData(event: unknown): string | null {
   return null;
 }
 
-/** Socket Mode 地址必须为 wss://，否则拒绝连接。 */
+/** Socket Mode 地址必须为 wss://，否则拒否接続。 */
 export function validateSocketUrl(value: unknown): string {
   let url: URL;
   try {
     url = new URL(typeof value === "string" ? value : "");
   } catch {
-    throw new Error("Slack 未返回有效的 Socket Mode 地址");
+    throw new Error("Slack が有効な Socket Mode アドレスを返しませんでした");
   }
   if (url.protocol !== "wss:") {
-    throw new Error("Slack Socket Mode 地址必须为 wss://");
+    throw new Error("Slack Socket Mode アドレスは wss:// である必要があります");
   }
   return url.href;
 }
 
-/** 文件下载/上传地址必须 https + files.slack.com（无凭据、标准端口）。 */
+/** ファイルダウンロード/上传地址必须 https + files.slack.com（无凭据、标准端口）。 */
 export function validateHttpsFileUrl(value: unknown, what: string): URL {
   let url: URL;
   try {
     url = new URL(typeof value === "string" ? value : "");
   } catch {
-    throw new Error(`Slack ${what}地址无效`);
+    throw new Error(`Slack ${what}アドレスが無効です`);
   }
   if (
     url.protocol !== "https:" ||
@@ -103,7 +103,7 @@ export function validateHttpsFileUrl(value: unknown, what: string): URL {
     (url.port !== "" && url.port !== "443") ||
     url.hostname !== SLACK_FILE_HOST
   ) {
-    throw new Error(`Slack ${what}地址未托管在 ${SLACK_FILE_HOST}，已拒绝`);
+    throw new Error(`Slack ${what}アドレスは ${SLACK_FILE_HOST} にホストされていないため拒否しました`);
   }
   return url;
 }
@@ -121,7 +121,7 @@ function entries(body: Record<string, unknown>): [string, string][] {
 }
 
 /** Slack Web API 客户端：apps.connections.open 用 App Token，其余用 Bot
- * Token；429 按 Retry-After 退避重试一次；15s 超时。 */
+ * Token；429 按 Retry-After 退避重试一次；15s タイムアウト。 */
 export function createRestClient(options: RestClientOptions): SlackRest {
   return async function rest(method, body = {}) {
     // dsh-im 对 files.getUploadURLExternal / files.info 使用 form-encoded（其余 JSON）
@@ -149,7 +149,7 @@ export function createRestClient(options: RestClientOptions): SlackRest {
     try {
       response = await request();
     } catch (error) {
-      throw new SlackApiError(`Slack ${method} 网络请求失败`, {
+      throw new SlackApiError(`Slack ${method} のネットワークリクエストに失敗しました`, {
         providerCode: "transport",
         transient: true,
         cause: error,
@@ -162,7 +162,7 @@ export function createRestClient(options: RestClientOptions): SlackRest {
       try {
         response = await request();
       } catch (error) {
-        throw new SlackApiError(`Slack ${method} 网络请求失败`, {
+        throw new SlackApiError(`Slack ${method} のネットワークリクエストに失敗しました`, {
           providerCode: "transport",
           transient: true,
           cause: error,
@@ -174,7 +174,7 @@ export function createRestClient(options: RestClientOptions): SlackRest {
     try {
       payload = await response.json();
     } catch (error) {
-      throw new SlackApiError(`Slack ${method} 返回了无效 JSON`, {
+      throw new SlackApiError(`Slack ${method} が無効な JSON を返しました`, {
         providerCode: "transport",
         transient: true,
         status: response.status,
@@ -187,7 +187,7 @@ export function createRestClient(options: RestClientOptions): SlackRest {
           ? payload.error
           : undefined;
       const code = typeof rawError === "string" ? rawError : `http_${response.status}`;
-      throw new SlackApiError(`Slack ${method} 调用失败（${code}）`, {
+      throw new SlackApiError(`Slack ${method} の呼び出しに失敗しました（${code}）`, {
         providerCode: code,
         status: response.status,
         transient: response.status >= 500 || response.status === 429,
@@ -223,7 +223,7 @@ export interface FileDownloaderOptions {
 export function createFileDownloader(options: FileDownloaderOptions) {
   let dirReady = false;
   return async function downloadFile(url: string, file: SlackFile): Promise<string> {
-    const target = validateHttpsFileUrl(url, "文件下载");
+    const target = validateHttpsFileUrl(url, "ファイルダウンロード");
     const limit = await options.maxBytes();
     let response: Response;
     try {
@@ -233,19 +233,19 @@ export function createFileDownloader(options: FileDownloaderOptions) {
         redirect: "error",
       });
     } catch (error) {
-      throw new Error(`Slack 文件下载失败：${(error as Error).message}`);
+      throw new Error(`Slack ファイルダウンロードに失敗しました：${(error as Error).message}`);
     }
     if (!response.ok) {
       await cancelBody(response);
-      throw new Error(`Slack 文件下载失败（HTTP ${response.status}）`);
+      throw new Error(`Slack ファイルダウンロードに失敗しました（HTTP ${response.status}）`);
     }
     if (/^text\/html\b/i.test(response.headers.get("content-type") ?? "")) {
       await cancelBody(response);
-      throw new Error("Slack 文件访问被拒绝，请为应用添加 files:read 权限后重新安装");
+      throw new Error("Slack ファイルへのアクセスが拒否されました。アプリに files:read 権限を追加して再インストールしてください");
     }
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (limit > 0 && bytes.byteLength > limit) {
-      throw new Error(`Slack 文件大小 ${bytes.byteLength} 字节超过上限 ${limit} 字节，已跳过`);
+      throw new Error(`Slack ファイルサイズ ${bytes.byteLength} バイトが上限 ${limit} バイトを超えているためスキップしました`);
     }
     if (!dirReady) {
       await mkdir(options.mediaDir, { recursive: true });
@@ -264,7 +264,7 @@ export function createUploader(options: { signal: AbortSignal }) {
     url: string,
     form: FormData,
   ): Promise<{ status: number }> {
-    const target = validateHttpsFileUrl(url, "文件上传");
+    const target = validateHttpsFileUrl(url, "ファイルアップロード");
     let response: Response;
     try {
       response = await fetch(target, {
@@ -273,7 +273,7 @@ export function createUploader(options: { signal: AbortSignal }) {
         signal: AbortSignal.any([options.signal, AbortSignal.timeout(FILE_TIMEOUT_MS)]),
       });
     } catch (error) {
-      throw new SlackApiError("Slack 文件上传网络请求失败", {
+      throw new SlackApiError("Slack ファイルアップロードのネットワークリクエストに失敗しました", {
         providerCode: "transport",
         transient: true,
         cause: error,

@@ -290,7 +290,7 @@ export class WecomAppCallbackServer {
     };
     const guard = setTimeout(() => {
       if (!answered) {
-        this.#log("warn", "wecom-app 被动回复超时，已回空响应");
+        this.#log("warn", "wecom-app 被动回复タイムアウト，已回空响应");
         answer(null);
       }
     }, AUTO_EMPTY_MS);

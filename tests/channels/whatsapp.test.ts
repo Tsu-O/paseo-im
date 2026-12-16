@@ -160,7 +160,7 @@ function makeHarness(options: { settings?: ImSettings } = {}): Harness {
   const config = connectionSchema.parse({
     channel: "whatsapp",
     id: randomUUID(),
-    name: "WhatsApp 测试",
+    name: "WhatsApp テスト",
     enabled: true,
     target: null,
     policy: emptyPolicy(),
@@ -452,12 +452,12 @@ test("start：缺失或空凭据目录给出中文可执行提示", async () => 
   const harness = makeHarness();
   await assert.rejects(
     createAdapter(harness.ctx, harness.deps).start(),
-    (error: unknown) => error instanceof UserFacingError && /扫码/.test(error.message),
+    (error: unknown) => error instanceof UserFacingError && /QRコードをスキャン/.test(error.message),
   );
   mkdirSync(join(harness.dataDir, "whatsapp-auth"), { recursive: true });
   await assert.rejects(
     createAdapter(harness.ctx, harness.deps).start(),
-    (error: unknown) => error instanceof UserFacingError && /扫码/.test(error.message),
+    (error: unknown) => error instanceof UserFacingError && /QRコードをスキャン/.test(error.message),
   );
 });
 
@@ -575,12 +575,12 @@ test("sendText：markdown 渲染为 WhatsApp 方言", async () => {
   const adapter = await startAdapter(harness);
   await adapter.sendText({
     chatId: PN_JID,
-    text: "# 标题\n\n**粗体** *斜体* ~~删除~~ `代码`\n\n[链接](https://example.com/x)",
+    text: "# 标题\n\n**粗体** *斜体* ~~削除~~ `代码`\n\n[链接](https://example.com/x)",
   });
   assert.equal(harness.sockets[0]?.sent.length, 1);
   assert.equal(
     sentText(harness.sockets[0]?.sent[0]?.content ?? { text: "" }),
-    "*标题*\n\n*粗体* _斜体_ ~删除~ `代码`\n\n链接 (https://example.com/x)",
+    "*标题*\n\n*粗体* _斜体_ ~削除~ `代码`\n\n链接 (https://example.com/x)",
   );
   await adapter.stop();
 });
@@ -699,7 +699,7 @@ test("close(loggedOut)：不再重连并上报可执行错误", async () => {
   await adapter.waitForIngest();
   assert.equal(harness.errors.length, 1);
   assert.ok(harness.errors[0] instanceof UserFacingError);
-  assert.match(harness.errors[0].message, /重新扫码/);
+  assert.match(harness.errors[0].message, /再度スキャン/);
   assert.equal(harness.sockets[0]?.ended, true);
   await adapter.stop();
 });
@@ -714,7 +714,7 @@ test("close(瞬时错误)：按退避重连生成新 socket", async () => {
   });
   await delay(1_300);
   assert.ok(harness.sockets.length >= 2, "退避后应生成新的 socket");
-  assert.ok(harness.logs.some((entry) => entry.startsWith("warn:") && entry.includes("重连")));
+  assert.ok(harness.logs.some((entry) => entry.startsWith("warn:") && entry.includes("再接続")));
   await adapter.stop();
 });
 
@@ -756,7 +756,7 @@ test("pairing：登出式关闭 → failed 提示重新发起", async () => {
   });
   const failed = await pollUntil(session, (status) => status.status === "failed");
   assert.equal(failed.status, "failed");
-  assert.match(failed.detail, /重新发起/);
+  assert.match(failed.detail, /再度開始|やり直し/);
   await session.stop();
 });
 
@@ -830,7 +830,7 @@ test("start：spawnSocket 装载凭据后立即收敛认证目录权限", async 
   await adapter.stop();
 });
 
-test("ingest：文档声明超 100MB 前置拒绝，不发起下载", async () => {
+test("ingest：文档声明超 100MB 前置拒否，不发起下载", async () => {
   const harness = makeHarness();
   let downloads = 0;
   harness.deps = { ...harness.deps, download: async () => { downloads += 1; return Buffer.from("small"); } };
@@ -844,13 +844,13 @@ test("ingest：文档声明超 100MB 前置拒绝，不发起下载", async () =
     }),
   ]);
   await adapter.waitForIngest();
-  assert.equal(downloads, 0, "声明超限应在下载前拒绝");
+  assert.equal(downloads, 0, "声明超限应在下载前拒否");
   assert.equal(harness.messages.length, 0, "无文本无媒体按噪音跳过");
   assert.ok(harness.logs.some((entry) => entry.startsWith("warn:") && entry.includes("100MB")));
   await adapter.stop();
 });
 
-test("ingest：文档实际字节超 100MB 下载后拒绝保存", async () => {
+test("ingest：文档实际字节超 100MB 下载后拒否保存", async () => {
   const harness = makeHarness();
   // 发送方谎报大小：声明 1MB，实际 101MB。
   harness.deps = { ...harness.deps, download: async () => Buffer.alloc(101 * 1024 * 1024, 1) };
@@ -869,7 +869,7 @@ test("ingest：文档实际字节超 100MB 下载后拒绝保存", async () => {
   await adapter.stop();
 });
 
-test("sendMedia：超过 100MB 前置拒绝且中文 UserFacingError", async () => {
+test("sendMedia：超过 100MB 前置拒否且中文 UserFacingError", async () => {
   const harness = makeHarness();
   const adapter = await startAdapter(harness);
   const bigPath = join(harness.root, "huge.bin");

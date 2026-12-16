@@ -52,7 +52,7 @@ async function requestJson(fetchImpl: typeof globalThis.fetch, url: string, sign
     headers: { accept: "application/json" },
   });
   if (!response.ok) {
-    throw new UserFacingError(`企业微信配对服务返回 HTTP ${response.status}，请稍后重试。`);
+    throw new UserFacingError(`WeComペアリング服务返回 HTTP ${response.status}，请稍后重试。`);
   }
   return response.json();
 }
@@ -79,7 +79,7 @@ export function createPairingSession(
         const scode = cleanString(body?.data?.scode);
         const verificationUrl = safeVerificationUrl(body?.data?.auth_url);
         if (!scode || !verificationUrl) {
-          throw new UserFacingError("企业微信配对服务返回的数据无效，请稍后重试。");
+          throw new UserFacingError("WeComペアリング服务返回的数据无效，请稍后重试。");
         }
         let qrDataUrl: string | undefined;
         try {
@@ -94,15 +94,15 @@ export function createPairingSession(
           scode: "",
           verificationUrl: "",
           expiresAt: now(),
-          failure: error instanceof UserFacingError ? error.message : `企业微信配对二维码生成失败：${(error as Error).message}`,
+          failure: error instanceof UserFacingError ? error.message : `WeComペアリング二维码生成失败：${(error as Error).message}`,
         };
       }
     },
 
     async poll(): Promise<PairingStatus> {
-      if (!started) throw new UserFacingError("配对流程尚未启动。");
+      if (!started) throw new UserFacingError("ペアリング流程尚未启动。");
       if (attempt?.failure) return { status: "failed", detail: attempt.failure };
-      if (!attempt) return { status: "pending", detail: "正在获取配对二维码…" };
+      if (!attempt) return { status: "pending", detail: "正在获取ペアリング二维码…" };
       if (now() >= attempt.expiresAt) return { status: "expired" };
 
       const url = new URL(POLL_URL);
@@ -113,19 +113,19 @@ export function createPairingSession(
         const botId = cleanString(body?.data?.bot_info?.botid);
         const secret = cleanString(body?.data?.bot_info?.secret);
         if (!botId || !secret) {
-          return { status: "failed", detail: "企业微信配对结果缺少 Bot ID 或 Secret，请改用手动填写。" };
+          return { status: "failed", detail: "WeComペアリング结果缺少 Bot ID 或 Secret，请改用手动填写。" };
         }
         return { status: "ok", fields: { botId, secret } };
       }
       if (state === "expired" || state === "timeout") return { status: "expired" };
       if (state === "fail" || state === "failed" || state === "error") {
-        return { status: "failed", detail: "企业微信扫码配对失败，请重新发起。" };
+        return { status: "failed", detail: "WeComQR ペアリング失败，请重新发起。" };
       }
-      return { status: "pending", qrDataUrl: attempt.qrDataUrl, detail: "请使用企业微信扫描二维码完成配对。" };
+      return { status: "pending", qrDataUrl: attempt.qrDataUrl, detail: "请使用WeCom扫描二维码完成ペアリング。" };
     },
 
     async stop(): Promise<void> {
-      controller.abort(new Error("配对已取消"));
+      controller.abort(new Error("ペアリング已取消"));
       attempt = null;
     },
   };

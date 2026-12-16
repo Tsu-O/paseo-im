@@ -62,7 +62,7 @@ function messageOf(error: unknown): string {
 export function assertDarwin(): void {
   if (process.platform !== "darwin") {
     throw new UserFacingError(
-      "iMessage 渠道仅支持 macOS：请在 Mac 上运行 Paseo（依赖「信息」App 与 ~/Library/Messages/chat.db）。",
+      "iMessage チャンネルは macOS のみ対応です。Mac 上で Paseo を実行してください（「メッセージ」App と ~/Library/Messages/chat.db に依存）。",
     );
   }
 }
@@ -119,7 +119,7 @@ function decodeRows(stdout: string): Record<string, unknown>[] {
     const rows = JSON.parse(text);
     return Array.isArray(rows) ? rows : [];
   } catch (error) {
-    throw new Error("iMessage 数据库返回了无法解析的输出。", { cause: error });
+    throw new Error("iMessage データベースが解析できない出力を返しました。", { cause: error });
   }
 }
 
@@ -198,7 +198,7 @@ function parseReceivedAt(value: unknown): number | undefined {
 function normalizeRecipient(value: string): string {
   const address = cleanString(value);
   if (!address || address.length > 512 || /[\r\n]/.test(address)) {
-    throw new UserFacingError("iMessage 收件人地址无效：请使用对方在「信息」中的手机号或 Apple ID 邮箱。");
+    throw new UserFacingError("iMessage 受信者アドレスが無効です。相手の「メッセージ」に登録された電話番号または Apple ID メールを使ってください。");
   }
   return address;
 }
@@ -257,7 +257,7 @@ class ImessageAdapter implements ChannelAdapter {
 
   async start(): Promise<void> {
     if (!this.#stopped) return;
-    // macOS 独占渠道：非 darwin 直接拒绝启动。
+    // macOS 独占渠道：非 darwin 直接拒否启动。
     assertDarwin();
     await this.#probeDatabase();
     const persisted = await readJson<ImessageState | undefined>(this.#statePath, parseState);
@@ -287,17 +287,17 @@ class ImessageAdapter implements ChannelAdapter {
   async sendText(outbound: OutboundText): Promise<SendResult> {
     const recipient = normalizeRecipient(outbound.chatId);
     const text = cleanString(outbound.text);
-    if (!text) throw new UserFacingError("iMessage 消息内容不能为空。");
+    if (!text) throw new UserFacingError("iMessage メッセージ内容は空にできません。");
     const reply = text.startsWith(IMESSAGE_BOT_PREFIX) ? text : `${IMESSAGE_BOT_PREFIX}${text}`;
     try {
       await this.#deps.runOsa(sendScript(recipient, reply));
     } catch (error) {
       if (NO_IMESSAGE_SERVICE_PATTERN.test(messageOf(error))) {
-        throw new UserFacingError("未找到可用的 iMessage 服务：请确认「信息」App 已登录 Apple ID 并启用 iMessage 后重试。");
+        throw new UserFacingError("利用可能な iMessage サービスが見つかりません。「メッセージ」App が Apple ID にログイン済みで iMessage が有効か確認して再試行してください。");
       }
       if (AUTOMATION_PERMISSION_PATTERN.test(messageOf(error))) {
         throw new UserFacingError(
-          "无法通过「信息」App 发送：请在「系统设置 → 隐私与安全性 → 自动化」中允许 Paseo 控制 Messages。",
+          "「メッセージ」App 経由で送信できません。「システム設定 → プライバシーとセキュリティ → 自動化」で Paseo による Messages の制御を許可してください。",
         );
       }
       throw error instanceof Error ? error : new Error(String(error));
@@ -306,7 +306,7 @@ class ImessageAdapter implements ChannelAdapter {
     return {};
   }
 
-  /** 设置页「测试连接」：依次探测 chat.db 可读性与 Messages 自动化权限
+  /** 设置页「接続テスト」：依次探测 chat.db 可读性与 Messages 自动化权限
    * （移植 dsh getPermissions 的探测语义）。 */
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     try {
@@ -317,15 +317,15 @@ class ImessageAdapter implements ChannelAdapter {
     }
     try {
       await this.#deps.runOsa('tell application "Messages" to get name');
-      return { ok: true, detail: "chat.db 可读，Messages 自动化可用。" };
+      return { ok: true, detail: "chat.db は読み取り可能で、Messages 自動化が利用できます。" };
     } catch (error) {
       if (AUTOMATION_PERMISSION_PATTERN.test(messageOf(error))) {
         return {
           ok: false,
-          detail: "请在「系统设置 → 隐私与安全性 → 自动化」中允许 Paseo 控制 Messages。",
+          detail: "「システム設定 → プライバシーとセキュリティ → 自動化」で Paseo による Messages の制御を許可してください。",
         };
       }
-      return { ok: false, detail: `无法控制「信息」App：${messageOf(error)}` };
+      return { ok: false, detail: `「メッセージ」App を制御できません：${messageOf(error)}` };
     }
   }
 
@@ -336,11 +336,11 @@ class ImessageAdapter implements ChannelAdapter {
       const message = messageOf(error);
       if (DB_PERMISSION_PATTERN.test(message)) {
         throw new UserFacingError(
-          "无法读取 iMessage 数据库（chat.db）：请在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中为运行 Paseo 的程序授权，然后重试。",
+          "iMessage データベース（chat.db）を読み取れません。「システム設定 → プライバシーとセキュリティ → フルディスクアクセス」で Paseo を実行するプログラムを許可してから再試行してください。",
         );
       }
       throw new UserFacingError(
-        `无法读取 iMessage 数据库（chat.db）：${message}。请确认本机是 macOS、已安装 sqlite3，并至少打开过一次「信息」App。`,
+        `iMessage データベース（chat.db）を読み取れません：${message}。macOS であること、sqlite3 がインストール済みであること、「メッセージ」App を一度以上開いたことを確認してください。`,
       );
     }
   }
@@ -351,7 +351,7 @@ class ImessageAdapter implements ChannelAdapter {
       rows = await this.#deps.runSql(maxRowIdQuery());
     } catch (error) {
       throw new UserFacingError(
-        `无法初始化 iMessage 游标（读取 chat.db 失败）：${messageOf(error)}。请确认「信息」App 可用后重试。`,
+        `iMessage カーソルを初期化できません（chat.db の読み取りに失敗）：${messageOf(error)}。「メッセージ」App が利用可能か確認して再試行してください。`,
       );
     }
     const rowid = Number(rows[0]?.rowid ?? 0);
@@ -416,7 +416,7 @@ class ImessageAdapter implements ChannelAdapter {
       const delayMs = this.#backoffMs[Math.min(this.#backoffIndex - 1, this.#backoffMs.length - 1)];
       this.#ctx.log(
         "error",
-        `iMessage 轮询失败：${messageOf(error)}；${Math.round(delayMs / 1000)} 秒后重试。`,
+        `iMessage ポーリングに失敗しました：${messageOf(error)}。${Math.round(delayMs / 1000)} 秒後に再試行します。`,
       );
       this.#ctx.onError(error instanceof Error ? error : new Error(String(error)));
     }

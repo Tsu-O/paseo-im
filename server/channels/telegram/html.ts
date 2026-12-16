@@ -1,5 +1,5 @@
 /** Markdown → Telegram sendMessage HTML (parse_mode "HTML"). 简版渲染：粗体、
- * 斜体、删除线、行内代码、预块、链接输出为 HTML 实体标签；其余结构一律转义为
+ * 斜体、削除线、行内代码、预块、链接输出为 HTML 实体标签；其余结构一律转义为
  * 纯文本，原始 HTML 永不透传。AST 渲染思路参考 _refs/paseo-telegram/server/format.ts。
  * Protocol facts ported from xmanrui/dsh-im (MIT). */
 import { Lexer, type MarkedToken, type Token } from "marked";
@@ -65,7 +65,7 @@ function renderInline(tokens: Token[] | undefined, out: string[]): void {
       case "image": {
         const href = safeUrl(decodeHTML(token.href ?? ""));
         const alt = plain(token.text);
-        if (href) out.push(`<a href="${escapeAttr(href)}">${alt || "图片"}</a>`);
+        if (href) out.push(`<a href="${escapeAttr(href)}">${alt || "画像"}</a>`);
         else out.push(alt);
         break;
       }

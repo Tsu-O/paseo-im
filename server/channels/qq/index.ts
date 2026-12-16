@@ -1,10 +1,10 @@
 /** QQ 开放平台渠道适配器：一条 WebSocket 网关接收 C2C 私聊与群 @ 消息，
- * REST v2 发送（markdown msg_type=2 优先，被平台拒绝后回退纯文本），
+ * REST v2 发送（markdown msg_type=2 优先，被平台拒否后回退纯文本），
  * 并按入站 msg_id 维护被动回复额度。
  *
  * Protocol facts ported from xmanrui/dsh-im (MIT)，并对照
  * @tencent-connect/qqbot-nodejs@1.0.4 校验：令牌端点、网关 opcode/intents、
- * @ 提及标记、附件 URL 白名单、markdown 拒绝码 40034090、被动回复额度
+ * @ 提及标记、附件 URL 白名单、markdown 拒否码 40034090、被动回复额度
  * （私聊 4 条/60 分钟，群 5 条/5 分钟）。 */
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -33,9 +33,9 @@ const DEFAULT_BACKOFF_MS = [1_000, 3_000, 5_000, 10_000, 30_000];
 /** GROUP_AND_C2C intent：同时覆盖 C2C_MESSAGE_CREATE 与 GROUP_AT_MESSAGE_CREATE。 */
 const INTENT_GROUP_AND_C2C = 1 << 25;
 const MAX_CHUNK_CHARS = 3_800;
-/** 平台拒绝 markdown 模板时的业务码。 */
+/** 平台拒否 markdown 模板时的业务码。 */
 const MARKDOWN_REJECTION_CODES = new Set([400_340_90]);
-const PARTIAL_REPLY_NOTICE = "回答较长，后续内容未能通过 QQ 完整发送，请回复“继续”。";
+const PARTIAL_REPLY_NOTICE = "回答较长，后续内容未能通過 QQ 完整发送，请回复“继续”。";
 const PASSIVE_LIMIT = { c2c: 4, group: 5 } as const;
 const PASSIVE_WINDOW_MS = { c2c: 60 * 60_000, group: 5 * 60_000 } as const;
 const GROUP_PROACTIVE_LIMIT = 5;
@@ -53,7 +53,7 @@ const TOKEN_PATH = "/app/getAppAccessToken";
 const TOKEN_BASE_URL = "https://bots.qq.com";
 const API_BASE_URL = "https://api.sgroup.qq.com";
 
-/** QQ REST API 错误：携带 HTTP 状态与平台业务码，供 markdown 回退判定。 */
+/** QQ REST API 错误：携带 HTTP 状態与平台业务码，供 markdown 回退判定。 */
 export class QqApiError extends Error {
   readonly httpStatus: number;
   readonly bizCode?: number;
@@ -75,7 +75,7 @@ export function isMarkdownRejection(error: unknown): error is QqApiError {
   );
 }
 
-/** 与网关事件同构的最小 socket 接口；生产用全局 WebSocket，测试注入 fake。 */
+/** 与网关事件同构的最小 socket 接口；生产用全局 WebSocket，テスト注入 fake。 */
 export type QqSocketEvent =
   | { type: "message"; data: unknown }
   | { type: "error"; error: unknown }
@@ -87,13 +87,13 @@ export interface QqSocket {
   addEventListener(type: "message" | "error" | "close", listener: (event: QqSocketEvent) => void): void;
 }
 
-/** 可注入传输层：REST 走 api()，网关走 createWs()；测试用 fake 完全替代。 */
+/** 可注入传输层：REST 走 api()，网关走 createWs()；テスト用 fake 完全替代。 */
 export interface QqDeps {
   api(path: string, method: string, body?: unknown): Promise<unknown>;
   createWs(url: string): QqSocket;
-  /** 入站附件下载实现（默认全局 fetch）。 */
+  /** 入站附件下载实现（デフォルト全局 fetch）。 */
   fetchImpl?: typeof fetch;
-  /** 重连退避序列，耗尽后停在末值（默认 [1,3,5,10,30]s）。 */
+  /** 重连退避序列，耗尽后停在末值（デフォルト [1,3,5,10,30]s）。 */
   backoffMs?: number[];
 }
 
@@ -129,7 +129,7 @@ export function defaultDeps(options: {
     if (!response.ok) {
       if (response.status >= 400 && response.status < 500) {
         throw new UserFacingError(
-          `QQ 开放平台拒绝了凭据（HTTP ${response.status}）：请检查 AppID 与 AppSecret 是否正确。${parsed.message ? ` 平台返回：${parsed.message}` : ""}`,
+          `QQ 开放平台拒否了凭据（HTTP ${response.status}）：请检查 AppID 与 AppSecret 是否正确。${parsed.message ? ` 平台返回：${parsed.message}` : ""}`,
         );
       }
       throw new Error(`获取 QQ 访问令牌失败（HTTP ${response.status}）：${text.slice(0, 200)}`);
@@ -200,7 +200,7 @@ export function defaultDeps(options: {
           } else {
             ws.addEventListener("error", (event: Event) => {
               const error = "error" in event ? event.error : undefined;
-              listener({ type, error: error ?? new Error("QQ WebSocket 连接错误") });
+              listener({ type, error: error ?? new Error("QQ WebSocket 接続错误") });
             });
           }
         },
@@ -359,7 +359,7 @@ export function createAdapter(
       try {
         await atomicWrite(statePath, state);
       } catch (error) {
-        ctx.log("warn", `QQ 状态保存失败：${error instanceof Error ? error.message : String(error)}`);
+        ctx.log("warn", `QQ 状態保存失败：${error instanceof Error ? error.message : String(error)}`);
       }
     });
   }
@@ -448,7 +448,7 @@ export function createAdapter(
             const sessionIdValue = asRecord(frame.d).session_id;
             if (typeof sessionIdValue === "string" && sessionIdValue) sessionId = sessionIdValue;
             reconnectAttempt = 0;
-            ctx.log("info", "QQ 网关连接就绪。");
+            ctx.log("info", "QQ 网关接続準備完了。");
             break;
           }
           case "RESUMED": {
@@ -513,7 +513,7 @@ export function createAdapter(
     if (!gatewayUrl) throw new Error("QQ 网关地址响应无效：缺少 url 字段。");
     const token = await deps.api(TOKEN_PATH, "POST");
     authToken = typeof token === "string" ? token : null;
-    if (!authToken) throw new Error("QQ 访问令牌为空，无法连接网关。");
+    if (!authToken) throw new Error("QQ 访问令牌为空，无法接続网关。");
     const ws = deps.createWs(gatewayUrl);
     socket = ws;
     intentionalClose = false;
@@ -549,10 +549,10 @@ export function createAdapter(
   }
 
   async function start(): Promise<void> {
-    if (!appId) throw new UserFacingError("缺少 AppID：请在连接设置中填写 QQ 开放平台的 AppID。");
+    if (!appId) throw new UserFacingError("缺少 AppID：请在接続设置中填写 QQ 开放平台的 AppID。");
     const appSecret = ctx.secrets.appSecret?.trim() ?? "";
     if (!appSecret) {
-      throw new UserFacingError("缺少 AppSecret：请在连接设置中填写 QQ 开放平台的 AppSecret 后重试。");
+      throw new UserFacingError("缺少 AppSecret：请在接続设置中填写 QQ 开放平台的 AppSecret 后重试。");
     }
     await loadState();
     ctx.signal.addEventListener("abort", () => { void stop(); }, { once: true });
@@ -769,7 +769,7 @@ export function createAdapter(
       return await sendChunk(scope, chatId, chunk, msgId, msgSeq, "markdown");
     } catch (error) {
       if (!isMarkdownRejection(error)) throw error;
-      ctx.log("warn", `QQ 拒绝 markdown（${error.bizCode ?? "未知错误码"}），本条回退纯文本重发。`);
+      ctx.log("warn", `QQ 拒否 markdown（${error.bizCode ?? "不明错误码"}），本条回退纯文本重发。`);
       return sendChunk(scope, chatId, chunk, msgId, msgSeq, "plain");
     }
   }
@@ -825,7 +825,7 @@ export function createAdapter(
 
   async function sendTyping(chatId: string): Promise<void> {
     const scope = state.scopes[chatId] ?? "c2c";
-    if (scope !== "c2c") return; // 平台仅支持私聊输入状态
+    if (scope !== "c2c") return; // 平台仅支持私聊输入状態
     try {
       await deps.api(`/v2/users/${chatId}/messages`, "POST", {
         msg_type: 6,
@@ -833,7 +833,7 @@ export function createAdapter(
         msg_seq: nextSeq(),
       });
     } catch (error) {
-      ctx.log("warn", `QQ 输入状态发送失败：${error instanceof Error ? error.message : String(error)}`);
+      ctx.log("warn", `QQ 输入状態发送失败：${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

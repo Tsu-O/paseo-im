@@ -7,7 +7,7 @@ import type { NormalizedMessage } from "../../../shared/model.ts";
 
 function requireBaileys(): Baileys {
   const b = baileysSync();
-  if (!b) throw new Error("Baileys 模块尚未装载（适配器未启动）。");
+  if (!b) throw new Error("Baileys モジュールがまだロードされていません（アダプター未起動）。");
   return b;
 }
 
@@ -122,7 +122,7 @@ export function normalizeWhatsappMessage(
   if (fromMe && !selfChat && !group) return null;
 
   let senderId: unknown = fromMe ? options.accountJids[0] : group ? key.participant : remoteJid;
-  // 群聊参与者越来越多地以 LID 形态推送，而访问策略（operators）按用户可读的
+  // 群聊参与者越来越多地以 LID 形态推送，而アクセスポリシー（operators）按用户可读的
   // PN 形态录入；平台提供 participantAlt（同一参与者的对侧形态）时归一到 PN，
   // 否则保持原样（策略匹配退化为精确相等，无法归一就不猜）。
   if (
@@ -157,7 +157,7 @@ export function normalizeWhatsappMessage(
       kind: mimetype && mimetype.startsWith("image/") ? "image" : "file",
       mimetype,
       name: optionalString(content.documentMessage.fileName),
-      // size 缺省时保持字段缺席：pendingMedia 会被测试按精确形状断言。
+      // size 缺省时保持字段缺席：pendingMedia 会被テスト按精确形状断言。
       ...(size !== undefined ? { size } : {}),
     });
   }

@@ -1,4 +1,4 @@
-/** 企业微信智能机器人（WeCom AI bot）渠道适配器 — WebSocket 长连接。
+/** WeCom智能机器人（WeCom AI bot）渠道适配器 — WebSocket 长接続。
  * Protocol facts ported from xmanrui/dsh-im (MIT): frame body shapes
  * (chattype/chatid/from/msgid/msgtype + text/image/voice/mixed/file/quote),
  * group @-prefix stripping, 18 000-UTF-8-byte reply chunking, media delivery
@@ -300,7 +300,7 @@ function sendError(operation: string, error: unknown): UserFacingError {
   const detail = nonEmpty(readField(error, "errmsg")) ?? nonEmpty(readField(body, "errmsg"))
     ?? (error instanceof Error ? error.message : String(error));
   const codeNote = code !== undefined && code !== 0 ? `，错误码 ${code}` : "";
-  return new UserFacingError(`企业微信${operation}失败${codeNote}：${detail}`);
+  return new UserFacingError(`WeCom${operation}失败${codeNote}：${detail}`);
 }
 
 function descriptionOf(error: unknown): string {
@@ -343,14 +343,14 @@ export class WecomAdapter implements ChannelAdapter {
   }
 
   async start(): Promise<void> {
-    if (this.#client) throw new UserFacingError("企业微信适配器已启动。");
+    if (this.#client) throw new UserFacingError("WeCom适配器已启动。");
     const botId = nonEmpty(this.#ctx.config.botId);
     const secret = nonEmpty(this.#ctx.secrets.secret);
     if (!botId || !secret) {
-      throw new UserFacingError("请在连接设置中填写企业微信机器人的 Bot ID，并在密钥中填写对应的 Secret。");
+      throw new UserFacingError("请在接続设置中填写WeCom机器人的 Bot ID，并在密钥中填写对应的 Secret。");
     }
     const client = this.#deps.client ?? this.#deps.createClient?.({ botId, secret });
-    if (!client) throw new UserFacingError("企业微信客户端创建失败，请检查适配器依赖配置。");
+    if (!client) throw new UserFacingError("WeCom客户端创建失败，请检查适配器依赖配置。");
     this.#client = client;
 
     client.on("message", (frame: WsFrame) => this.#handleFrame(frame));
@@ -376,7 +376,7 @@ export class WecomAdapter implements ChannelAdapter {
       await this.#waitForReady(client, readyGate.signal);
     } catch (error) {
       this.#teardown();
-      // 失败路径不能留下看似已启动的 #client：testConnection 会误报“已连接”。
+      // 失败路径不能留下看似已启动的 #client：testConnection 会误报“已接続”。
       this.#client = null;
       throw error;
     } finally {
@@ -412,13 +412,13 @@ export class WecomAdapter implements ChannelAdapter {
   async sendMedia(outbound: OutboundMedia): Promise<SendResult> {
     const mediaType: WeComMediaType = outbound.kind === "image" ? "image" : "file";
     const bytes = await readFile(outbound.path).catch((error: NodeJS.ErrnoException) => {
-      throw new UserFacingError(`无法读取待发送的${outbound.kind === "image" ? "图片" : "文件"} ${outbound.path}：${error.message}`);
+      throw new UserFacingError(`送信予定の${outbound.kind === "image" ? "画像" : "ファイル"} ${outbound.path} を読み取れません：${error.message}`);
     });
     if (bytes.length === 0) {
-      throw new UserFacingError(`无法发送空的${outbound.kind === "image" ? "图片" : "文件"}，企业微信拒绝空媒体。`);
+      throw new UserFacingError(`无法发送空的${outbound.kind === "image" ? "图片" : "文件"}，WeCom拒否空媒体。`);
     }
     if (bytes.length > MAX_UPLOAD_BYTES) {
-      throw new UserFacingError(`待发送的${outbound.kind === "image" ? "图片" : "文件"}超过企业微信 30MB 媒体上限，未发送。`);
+      throw new UserFacingError(`待发送的${outbound.kind === "image" ? "图片" : "文件"}超过WeCom 30MB 媒体上限，未发送。`);
     }
     const filename = sanitizeName(outbound.name || basename(outbound.path), outbound.kind === "image" ? "image.jpg" : "file.bin");
     let uploaded: UploadMediaFinishResult;
@@ -428,7 +428,7 @@ export class WecomAdapter implements ChannelAdapter {
       throw sendError("上传媒体文件", error);
     }
     const mediaId = nonEmpty(uploaded?.media_id);
-    if (!mediaId) throw new UserFacingError("企业微信媒体上传未返回 media_id，发送已取消。");
+    if (!mediaId) throw new UserFacingError("WeCom媒体上传未返回 media_id，发送已取消。");
     try {
       const receipt = await this.#requireClient().sendMediaMessage(outbound.chatId, mediaType, mediaId);
       return { messageId: providerMessageId(receipt) ?? undefined };
@@ -484,7 +484,7 @@ export class WecomAdapter implements ChannelAdapter {
       }
     } catch (error) {
       record.broken = true;
-      this.#ctx.log("warn", `企业微信流式进度发送失败，将在完成时整体发送：${descriptionOf(error)}`);
+      this.#ctx.log("warn", `WeCom流式进度发送失败，将在完成时整体发送：${descriptionOf(error)}`);
     }
   }
 
@@ -497,7 +497,7 @@ export class WecomAdapter implements ChannelAdapter {
     try {
       await client.replyStream(frame, record.cardId, record.cardText, true);
     } catch (error) {
-      this.#ctx.log("warn", `企业微信流式卡片轮换收尾失败，忽略旧卡：${descriptionOf(error)}`);
+      this.#ctx.log("warn", `WeCom流式卡片轮换收尾失败，忽略旧卡：${descriptionOf(error)}`);
     }
     const newCardId = `stream-${randomUUID()}`;
     const seeded = `（续）${nextText}`;
@@ -505,12 +505,12 @@ export class WecomAdapter implements ChannelAdapter {
     record.cardId = newCardId;
     record.cardStartedAt = Date.now();
     record.cardText = seeded;
-    this.#ctx.log("info", `企业微信流式卡片已轮换，后续进度写入新卡片：${record.chatId}`);
+    this.#ctx.log("info", `WeCom流式卡片已轮换，后续进度写入新卡片：${record.chatId}`);
   }
 
   async streamFinish(streamId: string, text: string): Promise<{ messageId?: string }> {
     const record = this.#streams.get(streamId);
-    if (!record) throw new UserFacingError(`企业微信流式回复不存在或已被清理，无法完成：${streamId}`);
+    if (!record) throw new UserFacingError(`WeCom流式回复不存在或已被清理，无法完成：${streamId}`);
     this.#streams.delete(streamId);
     record.finished = true;
     const content = text.trim() ? text : "";
@@ -519,7 +519,7 @@ export class WecomAdapter implements ChannelAdapter {
         const receipt = await this.#requireClient().replyStream(record.frame, record.cardId, content, true);
         return { messageId: providerMessageId(receipt) ?? undefined };
       } catch (error) {
-        this.#ctx.log("warn", `企业微信流式回复完成失败，改为整体发送：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `WeCom流式回复完成失败，改为整体发送：${descriptionOf(error)}`);
       }
     }
     if (!content) return {};
@@ -535,11 +535,11 @@ export class WecomAdapter implements ChannelAdapter {
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     const client = this.#client;
     if (!client) return { ok: false, detail: "适配器尚未启动。" };
-    return client.isConnected ? { ok: true } : { ok: false, detail: "企业微信 WebSocket 未连接。" };
+    return client.isConnected ? { ok: true } : { ok: false, detail: "WeCom WebSocket 未接続。" };
   }
 
   #requireClient(): WecomClientLike {
-    if (!this.#client) throw new UserFacingError("企业微信适配器尚未启动。");
+    if (!this.#client) throw new UserFacingError("WeCom适配器尚未启动。");
     return this.#client;
   }
 
@@ -548,7 +548,7 @@ export class WecomAdapter implements ChannelAdapter {
     if (error instanceof WSAuthFailureError) {
       this.#authFailed = true;
       this.#clearReconnectTimer();
-      this.#ctx.onError(new UserFacingError("企业微信机器人认证失败：请检查 Bot ID 与 Secret 是否正确。"));
+      this.#ctx.onError(new UserFacingError("WeCom机器人认证失败：请检查 Bot ID 与 Secret 是否正确。"));
       return;
     }
     this.#ctx.onError(error);
@@ -560,7 +560,7 @@ export class WecomAdapter implements ChannelAdapter {
     const delays = this.#deps.reconnectDelaysMs ?? RECONNECT_DELAYS_MS;
     const delay = delays[Math.min(this.#reconnectIndex, delays.length - 1)];
     this.#reconnectIndex += 1;
-    this.#ctx.log("warn", `企业微信连接断开，${Math.round(delay / 1000)} 秒后重连。`);
+    this.#ctx.log("warn", `WeCom接続断开，${Math.round(delay / 1000)} 秒后重连。`);
     this.#reconnectTimer = setTimeout(() => {
       this.#reconnectTimer = null;
       if (this.#stopped || this.#ctx.signal.aborted || this.#authFailed) return;
@@ -597,10 +597,10 @@ export class WecomAdapter implements ChannelAdapter {
       else resolve();
     };
     const timer = setTimeout(
-      () => done(new UserFacingError("连接企业微信 WebSocket 超时，请检查网络连接后重试。")),
+      () => done(new UserFacingError("接続WeCom WebSocket タイムアウト，请检查网络接続后重试。")),
       this.#deps.readyTimeoutMs ?? READY_TIMEOUT_MS,
     );
-    const onAbort = () => done(this.#ctx.signal.reason instanceof Error ? this.#ctx.signal.reason : new Error("已中止"));
+    const onAbort = () => done(this.#ctx.signal.reason instanceof Error ? this.#ctx.signal.reason : new Error("中止されました"));
     this.#ctx.signal.addEventListener("abort", onAbort, { once: true });
     // stop()/teardown aborts the gate so a start() stuck here rejects instead
     // of hanging until the ready timeout.
@@ -611,7 +611,7 @@ export class WecomAdapter implements ChannelAdapter {
       // Transient disconnects may still recover inside the ready window;
       // only an authentication failure is terminal during start.
       if (error instanceof WSAuthFailureError) {
-        done(new UserFacingError("企业微信机器人认证失败：请检查 Bot ID 与 Secret 是否正确。"));
+        done(new UserFacingError("WeCom机器人认证失败：请检查 Bot ID 与 Secret 是否正确。"));
       }
     });
     return promise;
@@ -621,7 +621,7 @@ export class WecomAdapter implements ChannelAdapter {
     this.#stopped = true;
     this.#clearReconnectTimer();
     // Release a start() still waiting in #waitForReady (stop during start).
-    this.#readyGate?.abort(new UserFacingError("企业微信适配器已停止。"));
+    this.#readyGate?.abort(new UserFacingError("WeCom适配器已停止。"));
     this.#onAbort?.();
     this.#onAbort = null;
     this.#client?.disconnect();
@@ -633,7 +633,7 @@ export class WecomAdapter implements ChannelAdapter {
       this.#seen = state?.seen ?? [];
     } catch (error) {
       this.#seen = [];
-      this.#ctx.log("warn", `企业微信适配器状态文件损坏，已重置去重记录：${descriptionOf(error)}`);
+      this.#ctx.log("warn", `WeCom适配器状態文件损坏，已重置去重记录：${descriptionOf(error)}`);
     }
   }
 
@@ -694,7 +694,7 @@ export class WecomAdapter implements ChannelAdapter {
         const maxBytes = Math.max(1, settings.imageMaxDownloadMb) * 1024 * 1024;
         media = await this.#downloadMedia(targets.slice(0, Math.max(1, settings.imageMaxCount)), ids.msgid, maxBytes);
       } catch (error) {
-        this.#ctx.log("warn", `企业微信媒体下载失败，本次消息仅保留文本：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `WeCom媒体下载失败，本次消息仅保留文本：${descriptionOf(error)}`);
       }
     }
 
@@ -729,7 +729,7 @@ export class WecomAdapter implements ChannelAdapter {
         const buffer = Buffer.from(result?.buffer ?? new Uint8Array());
         if (buffer.length === 0) throw new Error("下载内容为空");
         if (buffer.length > maxBytes) {
-          this.#ctx.log("warn", `企业微信媒体超过 ${Math.round(maxBytes / 1024 / 1024)}MB 上限，已跳过下载。`);
+          this.#ctx.log("warn", `WeCom媒体超过 ${Math.round(maxBytes / 1024 / 1024)}MB 上限，已跳过下载。`);
           continue;
         }
         const fallback = target.kind === "image" ? "image.jpg" : "file.bin";
@@ -738,7 +738,7 @@ export class WecomAdapter implements ChannelAdapter {
         await writeFile(path, buffer);
         media.push({ kind: target.kind, path, mime: guessMime(name, target.kind), name });
       } catch (error) {
-        this.#ctx.log("warn", `企业微信媒体下载失败，已跳过：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `WeCom媒体下载失败，已跳过：${descriptionOf(error)}`);
       }
     }
     return media;

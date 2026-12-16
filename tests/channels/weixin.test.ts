@@ -75,7 +75,7 @@ async function waitFor(
   }
 }
 
-/** 轮询配对快照直至命中条件并返回该快照。后台单飞推进状态机，快照轮询只读，
+/** 轮询ペアリング快照直至命中条件并返回该快照。后台单飞推进状態机，快照轮询只读，
  * 直接返回值避免闭包赋值导致的 TS 窄化失效。 */
 async function pollUntil(
   session: { poll(): Promise<PairingStatus> },
@@ -151,7 +151,7 @@ async function makeEnv(options: { secrets?: Record<string, string>; baseUrl?: st
   await mkdir(mediaDir, { recursive: true });
   const connection: WeixinConnection = {
     id: "1b8f4c3e-0000-4000-8000-000000000001",
-    name: "微信测试连接",
+    name: "WeChat接続テスト",
     enabled: true,
     target: null,
     policy: emptyPolicy(),
@@ -251,7 +251,7 @@ describe("weixin adapter", () => {
       ownerUserId: "O1",
       baseUrl: "https://ilinkai.weixin.qq.com/",
     });
-    assert.throws(() => definition.configure({}), /缺少微信登录凭据/);
+    assert.throws(() => definition.configure({}), /缺少WeChat登录凭据/);
     assert.throws(() => definition.configure({ token: "t" }), /accountId/);
     assert.throws(
       () => definition.configure({ token: "t", accountId: "A", baseUrl: "http://evil.example/" }),
@@ -300,7 +300,7 @@ describe("weixin adapter", () => {
     const env = await makeEnv();
     t.after(() => rm(env.dir, { recursive: true, force: true }));
     const { http } = recorder(weixinHandler(updatesScript([
-      updatesResponse([textMessage({ item_list: [{ type: 1, text_item: { text: "/状态" } }] })]),
+      updatesResponse([textMessage({ item_list: [{ type: 1, text_item: { text: "/状態" } }] })]),
     ])));
     const adapter = createAdapter(env.ctx, adapterDeps(http));
     await adapter.start();
@@ -508,7 +508,7 @@ describe("weixin adapter", () => {
     });
     assert.equal(env.messages.length, 0);
     assert.ok(
-      env.logs.some((line) => line.startsWith("warn:") && line.includes("跳过不可解析的微信媒体项")),
+      env.logs.some((line) => line.startsWith("warn:") && line.includes("跳过不可解析的WeChat媒体项")),
       "不受信任的媒体地址按策略性跳过记 warn",
     );
     await adapter.stop();
@@ -571,7 +571,7 @@ describe("weixin adapter", () => {
       if (call.path === "ilink/bot/getupdates") return hang(call.init);
       if (call.path === "ilink/bot/sendmessage") {
         attempts += 1;
-        if (attempts === 1) throw new WeixinApiError("network-error", "暂时无法访问微信服务。");
+        if (attempts === 1) throw new WeixinApiError("network-error", "暂时无法访问WeChat服务。");
         return {};
       }
       return {};
@@ -591,7 +591,7 @@ describe("weixin adapter", () => {
     await adapter.stop();
   });
 
-  it("sendText：平台拒绝时抛出中文错误", async (t) => {
+  it("sendText：平台拒否时抛出中文错误", async (t) => {
     const env = await makeEnv();
     t.after(() => rm(env.dir, { recursive: true, force: true }));
     const { http } = recorder(weixinHandler((call) => {
@@ -604,18 +604,18 @@ describe("weixin adapter", () => {
     t.after(() => adapter.stop().catch(() => {}));
     await assert.rejects(
       adapter.sendText({ chatId: "user-1", text: "你好" }),
-      (error: Error) => error instanceof UserFacingError && /微信服务拒绝了回复消息/.test(error.message),
+      (error: Error) => error instanceof UserFacingError && /WeChat服务拒否了回复消息/.test(error.message),
     );
     await adapter.stop();
   });
 
-  it("sendText：超时等未决错误返回 uncertain", async (t) => {
+  it("sendText：タイムアウト等未决错误返回 uncertain", async (t) => {
     const env = await makeEnv();
     t.after(() => rm(env.dir, { recursive: true, force: true }));
     const { http } = recorder(weixinHandler((call) => {
       if (call.path === "ilink/bot/getupdates") return hang(call.init);
       if (call.path === "ilink/bot/sendmessage") {
-        throw new WeixinApiError("timeout", "微信服务请求超时。");
+        throw new WeixinApiError("timeout", "WeChat服务请求タイムアウト。");
       }
       return {};
     }));
@@ -705,7 +705,7 @@ describe("weixin adapter", () => {
     const adapter = createAdapter(env.ctx, adapterDeps(http));
     await assert.rejects(
       adapter.start(),
-      (error: Error) => error instanceof UserFacingError && /缺少微信登录凭据/.test(error.message),
+      (error: Error) => error instanceof UserFacingError && /缺少WeChat登录凭据/.test(error.message),
     );
     assert.equal(calls.length, 0);
   });
@@ -730,7 +730,7 @@ describe("weixin adapter", () => {
     const { http } = recorder(weixinHandler((call) => {
       if (call.path === "ilink/bot/msg/notifystart") {
         starts += 1;
-        if (starts <= 2) throw new WeixinApiError("network-error", "暂时无法访问微信服务。");
+        if (starts <= 2) throw new WeixinApiError("network-error", "暂时无法访问WeChat服务。");
         return {};
       }
       if (call.path === "ilink/bot/getupdates") return hang(call.init);
@@ -758,7 +758,7 @@ describe("weixin adapter", () => {
     const adapter = createAdapter(env.ctx, adapterDeps(http));
     await assert.rejects(
       adapter.start(),
-      (error: Error) => error instanceof UserFacingError && /重新扫码配对/.test(error.message),
+      (error: Error) => error instanceof UserFacingError && /再スキャンペアリング/.test(error.message),
     );
     assert.equal(env.errors.length, 1);
     assert.ok(env.errors[0] instanceof UserFacingError);
@@ -770,7 +770,7 @@ describe("weixin adapter", () => {
     t.after(() => rm(env.dir, { recursive: true, force: true }));
     const sleeps: number[] = [];
     const { http } = recorder(weixinHandler(updatesScript([
-      new WeixinApiError("network-error", "暂时无法访问微信服务。"),
+      new WeixinApiError("network-error", "暂时无法访问WeChat服务。"),
       updatesResponse([textMessage()], "BUF-9"),
     ])));
     const adapter = createAdapter(env.ctx, adapterDeps(http, {
@@ -796,7 +796,7 @@ describe("weixin adapter", () => {
     t.after(() => adapter.stop().catch(() => {}));
     await waitFor(() => env.errors.length === 1);
     assert.ok(env.errors[0] instanceof UserFacingError);
-    assert.match(env.errors[0]!.message, /重新扫码配对/);
+    assert.match(env.errors[0]!.message, /再スキャンペアリング/);
     assert.equal(calls.filter((call) => call.path === "ilink/bot/getupdates").length, 1);
     await adapter.stop();
   });
@@ -903,7 +903,7 @@ describe("weixin adapter", () => {
     await adapter.stop();
   });
 
-  it("sendMedia：上传请求被平台拒绝时抛出中文错误", async (t) => {
+  it("sendMedia：上传请求被平台拒否时抛出中文错误", async (t) => {
     const env = await makeEnv();
     t.after(() => rm(env.dir, { recursive: true, force: true }));
     const filePath = join(env.dir, "a.bin");
@@ -918,7 +918,7 @@ describe("weixin adapter", () => {
     t.after(() => adapter.stop().catch(() => {}));
     await assert.rejects(
       adapter.sendMedia({ chatId: "user-1", kind: "file", path: filePath }),
-      (error: Error) => error instanceof UserFacingError && /文件上传请求/.test(error.message),
+      (error: Error) => error instanceof UserFacingError && /ファイルアップロード请求/.test(error.message),
     );
     await adapter.stop();
   });
@@ -935,7 +935,7 @@ describe("weixin adapter", () => {
         return { upload_full_url: "https://novac2c.cdn.weixin.qq.com/c2c/upload?encrypted_query_param=UP" };
       }
       if (call.path === "ilink/bot/sendmessage") {
-        throw new WeixinApiError("timeout", "微信服务请求超时。");
+        throw new WeixinApiError("timeout", "WeChat服务请求タイムアウト。");
       }
       return {};
     }));
@@ -948,7 +948,7 @@ describe("weixin adapter", () => {
     await adapter.start();
     t.after(() => adapter.stop().catch(() => {}));
     const result = await adapter.sendMedia({ chatId: "user-1", kind: "file", path: filePath });
-    assert.equal(result.uncertain, true, "sendmessage 超时属于模糊结果，不上抛");
+    assert.equal(result.uncertain, true, "sendmessage タイムアウト属于模糊结果，不上抛");
     assert.equal(uploadInit!.redirect, "error", "CDN 上传 fetch 必须带 redirect:error");
     await adapter.stop();
   });
@@ -974,7 +974,7 @@ describe("weixin adapter", () => {
     t.after(() => adapter.stop().catch(() => {}));
     await assert.rejects(
       adapter.sendMedia({ chatId: "user-1", kind: "file", path: filePath }),
-      (error: Error) => error instanceof UserFacingError && /微信文件上传失败/.test(error.message),
+      (error: Error) => error instanceof UserFacingError && /WeChatファイルアップロード失败/.test(error.message),
     );
     assert.equal(
       calls.some((call) => call.path === "ilink/bot/sendmessage"),
@@ -985,7 +985,7 @@ describe("weixin adapter", () => {
   });
 });
 
-describe("weixin 扫码配对", () => {
+describe("weixin QR ペアリング", () => {
   interface PairingEnv {
     dir: string;
     calls: HttpCall[];
@@ -1025,7 +1025,7 @@ describe("weixin 扫码配对", () => {
     }
   });
 
-  it("状态机：scaned → redirect → confirmed 返回凭据 fields（后台单飞推进，快照收敛）", async (t) => {
+  it("状態机：scaned → redirect → confirmed 返回凭据 fields（后台单飞推进，快照收敛）", async (t) => {
     let poll = 0;
     const env = await makePairingEnv((call) => {
       if (call.path === "ilink/bot/get_bot_qrcode?bot_type=3") {
@@ -1072,7 +1072,7 @@ describe("weixin 扫码配对", () => {
     );
   });
 
-  it("need_verifycode 后提交配对码，后续轮询携带 verify_code（后台暂停等码，提交后恢复）", async (t) => {
+  it("need_verifycode 后提交ペアリング码，后续轮询携带 verify_code（后台暂停等码，提交后恢复）", async (t) => {
     let poll = 0;
     const env = await makePairingEnv((call) => {
       if (call.path === "ilink/bot/get_bot_qrcode?bot_type=3") {
@@ -1091,13 +1091,13 @@ describe("weixin 扫码配对", () => {
     });
     const session = createPairingSession("conn-1", env.dir, { http: env.http, makeQr });
     await session.start();
-    // 后台命中 need_verifycode 后暂停：快照等到「配对码」提示，且不再空转打微信
+    // 后台命中 need_verifycode 后暂停：快照等到「ペアリング码」提示，且不再空转打WeChat
     const pending = await pollUntil(
       session,
-      (snapshot) => snapshot.status === "pending" && /配对码/.test(snapshot.detail ?? ""),
+      (snapshot) => snapshot.status === "pending" && /ペアリング码/.test(snapshot.detail ?? ""),
     );
-    assert.ok(pending.status === "pending", "暂停点必须停在 pending（等待配对码）");
-    assert.match(pending.detail ?? "", /配对码/);
+    assert.ok(pending.status === "pending", "暂停点必须停在 pending（等待ペアリング码）");
+    assert.match(pending.detail ?? "", /ペアリング码/);
     const statusCallsBeforeSubmit = env.calls.filter((call) =>
       call.path.startsWith("ilink/bot/get_qrcode_status")
     ).length;
@@ -1106,21 +1106,21 @@ describe("weixin 扫码配对", () => {
     assert.equal(ok.status, "ok");
     const statusCall = env.calls.find((call) => call.path.startsWith("ilink/bot/get_qrcode_status")
       && call.path.includes("verify_code=4321"));
-    assert.ok(statusCall, "提交配对码后的恢复轮询必须携带 verify_code=4321");
+    assert.ok(statusCall, "提交ペアリング码后的恢复轮询必须携带 verify_code=4321");
     assert.equal(
       env.calls.filter((call) => call.path.startsWith("ilink/bot/get_qrcode_status")).length,
       statusCallsBeforeSubmit + 1,
-      "等待配对码期间后台不得空转轮询",
+      "等待ペアリング码期间后台不得空转轮询",
     );
   });
 
-  it("expired / verify_code_blocked / binded_redirect 状态映射（快照收敛）", async (t) => {
+  it("expired / verify_code_blocked / binded_redirect 状態映射（快照收敛）", async (t) => {
     const cases: Array<{ response: RawRecord; expected: string; pattern: RegExp }> = [
       { response: { status: "expired" }, expected: "expired", pattern: /^$/ },
       {
         response: { status: "verify_code_blocked" },
         expected: "failed",
-        pattern: /配对码多次错误/,
+        pattern: /ペアリング码多次错误/,
       },
       {
         response: { status: "binded_redirect" },
