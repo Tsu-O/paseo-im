@@ -385,7 +385,7 @@ test("normalize：photo 取最大 file_id，document 按 mime/name，caption 作
   });
 });
 
-test("normalize：机器人自身消息、无文本无媒体噪音、非目标 chat 类型 → 不产出", async () => {
+test("normalize：bot 自身のメッセージ、无文本无媒体噪音、非目标 chat 类型 → 不产出", async () => {
   const options = normalizeOptions();
   const ownBot = await normalizeUpdate(
     {
@@ -618,7 +618,7 @@ test("收发主链路：批量更新去重入库、媒体落盘、发送与编�
   const recorder = makeRecorder();
   const batch = () => [
     dmTextUpdate(200, 11, "第一条"),
-    // 机器人自身消息：跳过
+    // bot 自身のメッセージ：跳过
     {
       update_id: 201,
       message: groupMessage({
@@ -631,7 +631,7 @@ test("收发主链路：批量更新去重入库、媒体落盘、发送与编�
     dmTextUpdate(200, 11, "第一条"),
     // 无文本无媒体噪音：不产出
     { update_id: 203, message: groupMessage({ message_id: 18, pinned_chat_message: {} }) },
-    // 媒体消息：下载落盘
+    // メディアメッセージ：下载落盘
     {
       update_id: 204,
       message: groupMessage({
@@ -663,7 +663,7 @@ test("收发主链路：批量更新去重入库、媒体落盘、发送与编�
   assert.equal(env.messages[2]?.text, "/status");
 
   // 游标持久化：cursor = 最后一个 update_id + 1，seen 覆盖本批全部 update_id
-  // （落盘是异步的：轮询文件直到游标推进完成，避免与 emit 的时序竞态）
+  // （落盘是异步的：轮询ファイル直到游标推进完成，避免与 emit 的时序竞态）
   const statePath = join(env.dataDir, "telegram-state.json");
   let state: { cursor: number; seen: Record<string, number> } | undefined;
   await waitFor(() => {

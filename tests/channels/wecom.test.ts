@@ -214,7 +214,7 @@ async function untilStateIncludes(h: Harness, msgid: string): Promise<void> {
   for (;;) {
     const raw = await readFile(statePath, "utf8").catch(() => "");
     if (raw.includes(msgid)) return;
-    if (Date.now() > deadline) throw new Error(`状態文件未包含 ${msgid}`);
+    if (Date.now() > deadline) throw new Error(`状態ファイル未包含 ${msgid}`);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -291,7 +291,7 @@ test("normalize: 引用消息进入 replyTo", async () => {
   }
 });
 
-test("normalize: 图片消息下载进 mediaDir", async () => {
+test("normalize: 画像消息下载进 mediaDir", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -320,7 +320,7 @@ test("normalize: 图片消息下载进 mediaDir", async () => {
   }
 });
 
-test("normalize: 文件消息保留文件名", async () => {
+test("normalize: ファイル消息保留ファイル名", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -345,7 +345,7 @@ test("normalize: 文件消息保留文件名", async () => {
   }
 });
 
-test("normalize: 图文混排消息合并文本与图片", async () => {
+test("normalize: 图文混排消息合并文本与画像", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -402,7 +402,7 @@ test("normalize: 语音无转写时使用占位符", async () => {
       voice: {},
     });
     const message = await pending;
-    assert.equal(message.text, "[语音]");
+    assert.equal(message.text, "[音声]");
   } finally {
     await h.cleanup();
   }
@@ -593,7 +593,7 @@ test("sendText: 平台拒否帧包装为中文用户可读错误", async () => {
   }
 });
 
-test("sendMedia: 上传临时素材后发送媒体消息", async () => {
+test("sendMedia: 上传临时素材后メディアメッセージを送信", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -612,7 +612,7 @@ test("sendMedia: 上传临时素材后发送媒体消息", async () => {
   }
 });
 
-test("sendMedia: 空文件与超限文件拒否发送", async () => {
+test("sendMedia: 空ファイル与超限ファイル拒否发送", async () => {
   const h = await setup();
   try {
     await h.adapter.start();
@@ -651,8 +651,8 @@ test("stream: 进度流使用缓存帧并以 finish 帧结束", async () => {
     await pending;
 
     const { streamId } = await h.adapter.streamStart!("g-9");
-    await h.adapter.streamAppend!(streamId, "正在思考…");
-    await h.adapter.streamAppend!(streamId, "正在思考…第二步");
+    await h.adapter.streamAppend!(streamId, "思考中…");
+    await h.adapter.streamAppend!(streamId, "思考中…第二步");
     const result = await h.adapter.streamFinish!(streamId, "最终答案");
     assert.equal(result.messageId, "stream-1");
 
@@ -662,7 +662,7 @@ test("stream: 进度流使用缓存帧并以 finish 帧结束", async () => {
     const firstFrame = streams[0].args[0] as { headers: { req_id: string } };
     assert.equal(firstFrame.headers.req_id, "req-1");
     assert.equal(streams[0].args[1], streamId);
-    assert.equal(streams[0].args[2], "正在思考…");
+    assert.equal(streams[0].args[2], "思考中…");
     assert.equal(streams[0].args[3], false);
     assert.equal(streams[1].args[2], "最终答案");
     assert.equal(streams[1].args[3], true);
@@ -747,7 +747,7 @@ test("start: 认证失败立即失败且不再重连", async () => {
     const pending = h.adapter.start();
     await assert.rejects(
       pending,
-      (error: unknown) => error instanceof UserFacingError && error.message.includes("认证失败"),
+      (error: unknown) => error instanceof UserFacingError && error.message.includes("認証に失敗"),
     );
     mock.timers.tick(60_000);
     assert.equal(h.client.callsOf("connect").length, 1);
@@ -783,7 +783,7 @@ test("reconnect: 断开后按退避计划重连并在认证成功后重置", asy
     h.client.emit("disconnected", "connection lost");
     mock.timers.tick(10);
     assert.ok(h.client.callsOf("connect").length >= 2);
-    assert.ok(h.logs.some((entry) => entry.level === "warn" && entry.message.includes("重连")));
+    assert.ok(h.logs.some((entry) => entry.level === "warn" && entry.message.includes("再接続")));
     await Promise.resolve(); // 让重连后的 authenticated 微任务先重置退避计数
     // 认证成功后计数器已重置：再次断开仍走最小退避。
     h.client.linkUp = false;
@@ -814,7 +814,7 @@ test("reconnect: stop 后不再重连", async () => {
 test("testConnection: 接続状態反映结果", async () => {
   const h = await setup();
   try {
-    assert.deepEqual(await h.adapter.testConnection!(), { ok: false, detail: "适配器尚未启动。" });
+    assert.deepEqual(await h.adapter.testConnection!(), { ok: false, detail: "アダプタはまだ起動していません。" });
     await h.adapter.start();
     assert.deepEqual(await h.adapter.testConnection!(), { ok: true });
     await h.adapter.stop();
@@ -884,7 +884,7 @@ test("stream: 卡片临近 510s 上限时轮换新卡且不重复送达", async 
       [
         [streamId, "第一段进度", false],
         [streamId, "第一段进度", true],
-        [newCardId, "（续）第二段进度", false],
+        [newCardId, "（続き）第二段进度", false],
         [newCardId, "最终答案", true],
       ],
     );
@@ -906,7 +906,7 @@ test("stream: 记录被逐出后完成抛出中文用户可读错误", async () 
     for (let i = 0; i < 32; i += 1) await h.adapter.streamStart!("g-9");
     await assert.rejects(
       h.adapter.streamFinish!(streamId, "答案"),
-      (error: unknown) => error instanceof UserFacingError && error.message.includes("已被清理"),
+      (error: unknown) => error instanceof UserFacingError && error.message.includes("削除済み"),
     );
   } finally {
     await h.cleanup();
@@ -969,10 +969,10 @@ test("stop: 解除未完成的準備完了等待，失败路径不留已启动�
     await h.adapter.stop();
     await assert.rejects(
       starting,
-      (error: unknown) => error instanceof UserFacingError && error.message.includes("已停止"),
+      (error: unknown) => error instanceof UserFacingError && error.message.includes("停止しています"),
     );
     // 失败路径 #client 置空：testConnection 不再误报。
-    assert.deepEqual(await h.adapter.testConnection!(), { ok: false, detail: "适配器尚未启动。" });
+    assert.deepEqual(await h.adapter.testConnection!(), { ok: false, detail: "アダプタはまだ起動していません。" });
   } finally {
     await h.cleanup();
   }

@@ -122,7 +122,7 @@ export class WhatsappPairingSession implements PairingSession {
           await this.closeSocket();
           await this.spawnSocket();
         } catch (error) {
-          this.status = { status: "failed", detail: `WhatsApp ペアリング接続失败: ${(error as Error).message}` };
+          this.status = { status: "failed", detail: `WhatsApp ペアリング接続に失敗しました: ${(error as Error).message}` };
         }
         return;
       }

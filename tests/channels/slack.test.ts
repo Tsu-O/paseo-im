@@ -324,7 +324,7 @@ test("normalize：thread 回复给出 threadId 与待查父消息", async () => 
   assert.equal(root.message.threadId, "1700000006.000000");
 });
 
-test("normalize：file_share 下载媒体并区分图片与文件", async () => {
+test("normalize：file_share 下载媒体并区分画像与ファイル", async () => {
   const dir = mkdtempSync(join(tmpdir(), "paseo-slack-media-"));
   try {
     const downloads: { url: string; name: string }[] = [];
@@ -344,7 +344,7 @@ test("normalize：file_share 下载媒体并区分图片与文件", async () => 
           channel: "D0DIRECT",
           channel_type: "im",
           user: "UHUMAN",
-          text: "看两个文件",
+          text: "看两个ファイル",
           ts: "1700000000.000400",
           files: [
             {
@@ -383,7 +383,7 @@ test("normalize：file_share 下载媒体并区分图片与文件", async () => 
 test("normalize：过滤 bot 消息、message_changed、群内非 mention 与空噪音", async () => {
   const deps = { botUserId: BOT_USER_ID, connectionId: UUID, downloadFile: async () => "" };
   const cases: unknown[] = [
-    // 机器人自身消息
+    // bot 自身のメッセージ
     {
       type: "event_callback",
       event_id: "Ev6",
@@ -641,7 +641,7 @@ test("Socket Mode：hello 準備完了、ACK、事件投递、replyToBot、去�
     socket.emitJson({ type: "events_api", envelope_id: "env2", payload: appMentionPayload({ thread_ts: "1700000000.000100", text: "<@UBOT01> 继续", ts: "1700000005.000300" }) });
     await drain();
     assert.equal(harness.emitted.length, 1);
-    // 状態写入经 WriteChain 异步落盘，等待文件出现
+    // 状態写入经 WriteChain 异步落盘，等待ファイル出现
     const statePath = `${harness.dataDir}/slack-state.json`;
     await waitFor(() => existsSync(statePath));
     const stateFile = readFileSync(statePath, "utf8");
@@ -1013,7 +1013,7 @@ test("REST 客户端：form-encoded 方法与 URL 校验", async () => {
   }
 });
 
-test("URL 安全校验：Socket Mode 必须 wss，文件必须 files.slack.com", () => {
+test("URL 安全校验：Socket Mode 必须 wss，ファイル必须 files.slack.com", () => {
   assert.throws(() => validateSocketUrl("https://wss-primary.slack.com/x"), /wss/);
   assert.throws(() => validateSocketUrl("not-a-url"), /Socket Mode/);
   assert.equal(validateSocketUrl("wss://wss-primary.slack.com/x?token=1"), "wss://wss-primary.slack.com/x?token=1");
@@ -1023,7 +1023,7 @@ test("URL 安全校验：Socket Mode 必须 wss，文件必须 files.slack.com",
   assert.ok(validateHttpsFileUrl("https://files.slack.com/files-pri/T-F/a.pdf", "ファイルダウンロード").pathname);
 });
 
-test("ファイルダウンロード：fetch 带 redirect:error，file_id 异常字符被清洗进文件名", async () => {
+test("ファイルダウンロード：fetch 带 redirect:error，file_id 异常字符被清洗进ファイル名", async () => {
   const dir = mkdtempSync(join(tmpdir(), "paseo-slack-dl-"));
   const fetchCalls: { input: unknown; init: RequestInit }[] = [];
   mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
@@ -1063,7 +1063,7 @@ test("socketEventData：string/Buffer/包裹对象", () => {
   assert.equal(socketEventData({ data: 42 }), null);
 });
 
-test("状態文件：重启后 seen 事件去重仍生效", async () => {
+test("状態ファイル：重启后 seen 事件去重仍生效", async () => {
   const harness = makeHarness();
   const { rest } = fakeRest(defaultRestHandler());
   const socket = new FakeSocket();

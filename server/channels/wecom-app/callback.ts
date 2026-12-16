@@ -115,7 +115,7 @@ export class WecomAppCallbackServer {
     if (this.#server) return;
     const server = createServer((request, response) => {
       this.#handleRequest(request, response).catch((error) => {
-        this.#log("warn", `wecom-app 回调请求处理失败：${error instanceof Error ? error.message : String(error)}`);
+        this.#log("warn", `wecom-app コールバックリクエストの処理に失敗しました：${error instanceof Error ? error.message : String(error)}`);
         writeText(response, 500, "internal error");
       });
     });
@@ -182,7 +182,7 @@ export class WecomAppCallbackServer {
     }
     try {
       if (!safeEqualHex(crypto.computeSignature(timestamp, nonce, echostr), signature)) {
-        this.#log("warn", "wecom-app URL 验证签名不匹配");
+        this.#log("warn", "wecom-app URL 検証の署名が一致しません");
         writeText(response, 401, "unauthorized");
         return;
       }
@@ -210,7 +210,7 @@ export class WecomAppCallbackServer {
     let plaintext: string;
     try {
       if (!safeEqualHex(crypto.computeSignature(envelope.timestamp, envelope.nonce, envelope.encrypt), envelope.signature)) {
-        this.#log("warn", "wecom-app 回调签名不匹配");
+        this.#log("warn", "wecom-app コールバックの署名が一致しません");
         writeText(response, 401, "unauthorized");
         return;
       }
@@ -290,7 +290,7 @@ export class WecomAppCallbackServer {
     };
     const guard = setTimeout(() => {
       if (!answered) {
-        this.#log("warn", "wecom-app 被动回复タイムアウト，已回空响应");
+        this.#log("warn", "wecom-app 受動応答がタイムアウトしました。空の応答を返しました");
         answer(null);
       }
     }, AUTO_EMPTY_MS);
@@ -298,7 +298,7 @@ export class WecomAppCallbackServer {
     try {
       route.onMessage(message, answer);
     } catch (error) {
-      this.#log("warn", `wecom-app 回调消息处理失败：${error instanceof Error ? error.message : String(error)}`);
+      this.#log("warn", `wecom-app コールバックメッセージの処理に失敗しました：${error instanceof Error ? error.message : String(error)}`);
       answer(null);
     }
   }

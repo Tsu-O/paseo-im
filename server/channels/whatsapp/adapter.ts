@@ -32,7 +32,7 @@ import { WhatsappStateStore, type MessageKeyRef } from "./state.ts";
 /** WhatsApp hard limit for a single text message. */
 const MAX_CHUNK_CHARS = 4_000;
 /** 统一媒体上限：入站文档下载与出站 sendMedia 都按 100MB 前置拒否，避免
- * 无界文件读入内存。 */
+ * 无界ファイル读入内存。 */
 const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 /** messages.upsert type "append" only replays history this recently. */
 const APPEND_GRACE_MS = 60_000;
@@ -272,8 +272,8 @@ export class WhatsappAdapter implements ChannelAdapter {
 
   private async spawnSocket(): Promise<void> {
     const { state, saveCreds } = await this.deps.loadAuthState(this.authDir);
-    // 对齐 pairing 侧：baileys 装载/落盘凭据用デフォルト umask，链接设备的 key 文件
-    // 可能 world-readable；每次起 socket 前先收敛目录与文件权限。
+    // 对齐 pairing 侧：baileys 装载/落盘凭据用デフォルト umask，链接设备的 key ファイル
+    // 可能 world-readable；每次起 socket 前先收敛目录与ファイル权限。
     await hardenAuthDirectory(this.authDir);
     this.creds = { state, saveCreds };
     this.authDir = join(this.ctx.dataDir, AUTH_DIR_NAME);
@@ -535,7 +535,7 @@ export class WhatsappAdapter implements ChannelAdapter {
 
   async sendMedia(outbound: OutboundMedia): Promise<SendResult> {
     const socket = this.requireSocket();
-    // 前置拒否超大媒体，避免整文件读入内存后才失败。
+    // 前置拒否超大媒体，避免整ファイル读入内存后才失败。
     const { size } = await stat(outbound.path).catch((error: NodeJS.ErrnoException) => {
       throw new UserFacingError(`送信予定の${outbound.kind === "image" ? "画像" : "ファイル"} ${outbound.path} を読み取れません：${error.message}`);
     });
@@ -607,7 +607,7 @@ export class WhatsappAdapter implements ChannelAdapter {
     try {
       const entries = await readdir(this.authDir);
       if (entries.length === 0) return { ok: false, detail: "まだQRペアリングされていません。" };
-      return { ok: true, detail: "已ペアリング，凭据準備完了。" };
+      return { ok: true, detail: "ペアリング済みです。認証情報の準備ができています。" };
     } catch {
       return { ok: false, detail: "まだQRペアリングされていません。まず Paseo → IM 設定でQRコードをスキャンしてデバイスを連携してください。" };
     }

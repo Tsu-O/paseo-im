@@ -45,7 +45,7 @@ export class WecomAppTokenCache {
       this.#pending = this.#fetchToken(signal)
         .then((payload) => {
           const token = cleanString(payload.access_token);
-          if (!token) throw new WecomAppApiError("token-missing", "WeCom没有返回 access_token，请检查 CorpID 与アプリ Secret");
+          if (!token) throw new WecomAppApiError("token-missing", "WeCom が access_token を返しませんでした。CorpID とアプリ Secret を確認してください");
           const lifetime = Number(payload.expires_in);
           const margin = Number.isFinite(lifetime) && lifetime > 300 ? lifetime - 300 : 3_600;
           this.#value = token;
@@ -135,7 +135,7 @@ export class WecomAppApi {
           // 必须按 bad-response 抛错（5xx/429 保持可重试语义）。
           throw new WecomAppApiError(
             "bad-response",
-            `WeCom API 返回了无法解析的内容（HTTP ${response.status}）`,
+            `WeCom API が解析できない内容を返しました（HTTP ${response.status}）`,
             { transient: response.status >= 500 || response.status === 429 },
           );
         }
@@ -143,7 +143,7 @@ export class WecomAppApi {
       if (!response.ok && !payload.errcode) {
         throw new WecomAppApiError(
           "bad-status",
-          `WeCom API 请求失败（HTTP ${response.status}）`,
+          `WeCom API リクエストに失敗しました（HTTP ${response.status}）`,
           { transient: response.status >= 500 || response.status === 429 },
         );
       }
@@ -151,11 +151,11 @@ export class WecomAppApi {
     } catch (error) {
       if (error instanceof WecomAppApiError) throw error;
       if (signal?.aborted || controller.signal.aborted) {
-        throw new WecomAppApiError("api-aborted", "WeCom API 请求已取消", { transient: true });
+        throw new WecomAppApiError("api-aborted", "WeCom API リクエストはキャンセルされました", { transient: true });
       }
       throw new WecomAppApiError(
         "network-failed",
-        `WeCom API 网络请求失败：${error instanceof Error ? error.message : String(error)}`,
+        `WeCom API ネットワークリクエストに失敗しました：${error instanceof Error ? error.message : String(error)}`,
         { transient: true },
       );
     } finally {
@@ -166,19 +166,19 @@ export class WecomAppApi {
 
   #apiError(errcode: number, errmsg: unknown): WecomAppApiError {
     const code = String(errcode);
-    const message = `WeCom API 调用失败（${code}：${cleanString(errmsg) ?? "unknown"}）`;
+    const message = `WeCom API の呼び出しに失敗しました（${code}：${cleanString(errmsg) ?? "unknown"}）`;
     const providerCode = code;
     if (errcode === 60020) {
-      return new WecomAppApiError("trusted-ip", `${message}。请在WeCom后台将该服务器公网 IP 加入“企业可信 IP”`, { providerCode });
+      return new WecomAppApiError("trusted-ip", `${message}。WeCom 管理画面でこのサーバーのグローバル IP を「企業の信頼 IP」に追加してください`, { providerCode });
     }
     if (errcode === 81013) {
-      return new WecomAppApiError("invalid-user", `${message}。userid 或 chatid 不存在，请检查应用可见范围与会话`, { providerCode });
+      return new WecomAppApiError("invalid-user", `${message}。userid または chatid が存在しません。アプリの可視範囲と会話を確認してください`, { providerCode });
     }
     if (errcode === 40056) {
-      return new WecomAppApiError("invalid-agent", `${message}。agentid 不合法，请核对自建应用 AgentId`, { providerCode });
+      return new WecomAppApiError("invalid-agent", `${message}。agentid が不正です。自建アプリの AgentId を確認してください`, { providerCode });
     }
     if (errcode === 40001 || errcode === 41001 || errcode === 42001 || errcode === 40014) {
-      return new WecomAppApiError("bad-credential", `${message}。请检查 CorpID 与アプリ Secret 是否正确`, { providerCode });
+      return new WecomAppApiError("bad-credential", `${message}。CorpID とアプリ Secret が正しいか確認してください`, { providerCode });
     }
     return new WecomAppApiError("api-failed", message, { providerCode, transient: errcode === -1 });
   }
@@ -239,7 +239,7 @@ export class WecomAppApi {
     if (Array.isArray(invalid) && invalid.length > 0) {
       throw new WecomAppApiError(
         "invalid-user",
-        `消息没有送达：${invalid.map(String).join(", ")}。请确认接收人仍在应用可见范围内`,
+        `メッセージが届きませんでした：${invalid.map(String).join(", ")}。受信者がまだアプリの可視範囲内にいるか確認してください`,
         { providerCode: "81013" },
       );
     }
@@ -250,7 +250,7 @@ export class WecomAppApi {
   async sendText({ userId, chatId, content, signal }: ApiTarget & { content: string }): Promise<Record<string, unknown>> {
     const target = cleanString(userId);
     const group = cleanString(chatId);
-    if (!target && !group) throw new WecomAppApiError("bad-request", "发送文本消息需要 touser 或 chatid");
+    if (!target && !group) throw new WecomAppApiError("bad-request", "テキストメッセージの送信には touser または chatid が必要です");
     const results: Record<string, unknown>[] = [];
     for (const chunk of splitUtf8ByBytes(content)) {
       if (!chunk) continue;
@@ -270,11 +270,11 @@ export class WecomAppApi {
   }): Promise<Record<string, unknown>> {
     const target = cleanString(userId);
     const group = cleanString(chatId);
-    if (!target && !group) throw new WecomAppApiError("bad-request", "发送媒体消息需要 touser 或 chatid");
-    if (bytes.length === 0) throw new WecomAppApiError("bad-request", "媒体内容为空，无法发送");
+    if (!target && !group) throw new WecomAppApiError("bad-request", "メディアメッセージの送信には touser または chatid が必要です");
+    if (bytes.length === 0) throw new WecomAppApiError("bad-request", "メディアの内容が空のため送信できません");
     const upload = await this.uploadMedia({ type: mediaType, bytes, filename, signal });
     const mediaId = cleanString(upload.media_id);
-    if (!mediaId) throw new WecomAppApiError("upload-failed", "媒体上传没有返回 media_id，请稍后重试");
+    if (!mediaId) throw new WecomAppApiError("upload-failed", "メディアアップロードが media_id を返しませんでした。後で再試行してください");
     const payload: Record<string, unknown> = target
       ? { touser: target, msgtype: mediaType, [mediaType]: { media_id: mediaId } }
       : { chatid: group, msgtype: mediaType, [mediaType]: { media_id: mediaId } };
@@ -288,7 +288,7 @@ export class WecomAppApi {
     signal?: AbortSignal;
   }): Promise<{ media_id: string }> {
     const mediaType = type === "file" ? "file" : "image";
-    if (bytes.length === 0) throw new WecomAppApiError("bad-request", "uploadMedia 需要非空内容");
+    if (bytes.length === 0) throw new WecomAppApiError("bad-request", "uploadMedia には空でない内容が必要です");
     const token = await this.#tokens.getToken(signal);
     const url = new URL(`${this.apiBaseUrl}/cgi-bin/media/upload`);
     url.searchParams.set("access_token", token);
@@ -299,7 +299,7 @@ export class WecomAppApi {
     const errcode = Number(payload.errcode ?? 0);
     if (errcode !== 0) throw this.#apiError(errcode, payload.errmsg);
     const mediaId = cleanString(payload.media_id);
-    if (!mediaId) throw new WecomAppApiError("upload-failed", "媒体上传没有返回 media_id，请稍后重试");
+    if (!mediaId) throw new WecomAppApiError("upload-failed", "メディアアップロードが media_id を返しませんでした。後で再試行してください");
     return { media_id: mediaId };
   }
 
@@ -310,7 +310,7 @@ export class WecomAppApi {
     mime: string | null;
   }> {
     const id = cleanString(mediaId);
-    if (!id) throw new WecomAppApiError("bad-request", "下载媒体需要 media_id");
+    if (!id) throw new WecomAppApiError("bad-request", "メディアのダウンロードには media_id が必要です");
     const token = await this.#tokens.getToken(signal);
     const url = new URL(`${this.apiBaseUrl}/cgi-bin/media/get`);
     url.searchParams.set("access_token", token);
@@ -327,7 +327,7 @@ export class WecomAppApi {
       if (!response.ok) {
         throw new WecomAppApiError(
           "download-failed",
-          `WeCom媒体下载失败（HTTP ${response.status}）`,
+          `WeCom メディアのダウンロードに失敗しました（HTTP ${response.status}）`,
           { transient: response.status >= 500 || response.status === 429 },
         );
       }
@@ -351,7 +351,7 @@ export class WecomAppApi {
       if (error instanceof WecomAppApiError) throw error;
       throw new WecomAppApiError(
         "network-failed",
-        `WeCom媒体下载失败：${error instanceof Error ? error.message : String(error)}`,
+        `WeCom メディアのダウンロードに失敗しました：${error instanceof Error ? error.message : String(error)}`,
         { transient: true },
       );
     } finally {

@@ -375,10 +375,10 @@ test("normalize 回复机器人真实形状（repliedMsg）", () => {
   assert.equal(others.message.replyTo?.text, "闲聊");
 });
 
-test("normalize 机器人自身消息与噪音被跳过", () => {
+test("normalize bot 自身のメッセージ与噪音被跳过", () => {
   const self = normalizeFrame(baseFrame({ chatbotUserId: "bot-u1", senderId: "bot-u1" }), FRAME_CONTEXT);
   assert.equal(self.action, "skip");
-  if (self.action === "skip") assert.match(self.reason, /机器人自身/);
+  if (self.action === "skip") assert.match(self.reason, /bot 自身のメッセージ/);
 
   const mentionOnly = normalizeFrame(groupFrame({ text: { content: "@小助手" } }), FRAME_CONTEXT);
   assert.equal(mentionOnly.action, "skip");
@@ -390,7 +390,7 @@ test("normalize 机器人自身消息与噪音被跳过", () => {
   assert.equal(noSender.action, "skip");
 });
 
-test("normalize 富文本（richtext）提取文本与图片引用", () => {
+test("normalize 富文本（richtext）提取文本与画像引用", () => {
   const outcome = assertEmit(
     normalizeFrame(
       baseFrame({
@@ -414,7 +414,7 @@ test("normalize 富文本（richtext）提取文本与图片引用", () => {
 
 // ------------------------------------------------------- inbound + download
 
-test("入站媒体：自带 messageFileDownloadUrl 直接下载图片", async (t) => {
+test("入站媒体：自带 messageFileDownloadUrl 直接下载画像", async (t) => {
   const fetched: string[] = [];
   const harness = await makeHarness({
     fetchUrl: async (url) => {
@@ -433,14 +433,14 @@ test("入站媒体：自带 messageFileDownloadUrl 直接下载图片", async (t
   assert.equal(media.kind, "image");
   assert.equal(media.mime, "image/png");
   assert.ok(media.path.startsWith(harness.mediaDir));
-  // 文件名带 message_id 前缀，防不同消息同名覆盖。
+  // ファイル名带 message_id 前缀，防不同消息同名覆盖。
   assert.equal(basename(media.path), "msg0001-dingtalk.png");
   assert.deepEqual(new Uint8Array(await readFile(media.path)), new Uint8Array([1, 2, 3]));
   assert.deepEqual(fetched, ["https://download.dingtalk.com/pic-1"]);
   assert.equal(harness.restCalls.some((call) => call.path.startsWith("v1.0/robot/messageFiles/download")), false);
 });
 
-test("入站媒体：downloadCode 换取下载地址后下载文件", async (t) => {
+test("入站媒体：downloadCode 换取下载地址后下载ファイル", async (t) => {
   const harness = await makeHarness();
   t.after(cleanup(harness.dataDir, harness.mediaDir));
   t.after(() => harness.adapter.stop());
@@ -455,7 +455,7 @@ test("入站媒体：downloadCode 换取下载地址后下载文件", async (t) 
   assert.ok(media);
   assert.equal(media.kind, "file");
   assert.equal(media.name, "报表.xlsx");
-  assert.equal(basename(media.path), "msg0001-报表.xlsx", "落盘文件名须带 message_id 前缀");
+  assert.equal(basename(media.path), "msg0001-报表.xlsx", "落盘ファイル名须带 message_id 前缀");
   assert.equal(media.mime, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   const exchange = harness.restCalls.find((call) => call.path === "v1.0/robot/messageFiles/download");
   assert.ok(exchange, "未换取下载地址");
@@ -495,13 +495,13 @@ test("回调帧 ack success 并进入 onMessage", async (t) => {
 
 // ---------------------------------------------------------------- sendText
 
-test("状態文件损坏时重置空状態并告警，消息仍投递", async (t) => {
+test("状態ファイル损坏时重置空状態并告警，消息仍投递", async (t) => {
   const harness = await makeHarness();
   t.after(cleanup(harness.dataDir, harness.mediaDir));
   t.after(() => harness.adapter.stop());
   await writeFile(join(harness.dataDir, "dingtalk-state.json"), "{ 损坏的 JSON", "utf8");
   await harness.adapter.start();
-  assert.ok(harness.logs.some((entry) => entry.includes("状態文件损坏")), "应记录损坏告警");
+  assert.ok(harness.logs.some((entry) => entry.includes("状態ファイルが破損")), "应记录损坏告警");
   await deliver(harness.dw, baseFrame());
   await harness.adapter.settle();
   assert.equal(harness.messages.length, 1, "重置后消息不应被误判为已见过");
@@ -577,7 +577,7 @@ test("sendText webhook 被拒（errcode 非 0）回退机器人接口", async (t
   await harness.adapter.sendText({ chatId: "cidDM0001", text: "换条路发" });
   assert.equal(harness.webhookCalls.length, 1);
   assert.ok(harness.restCalls.some((call) => call.path === "v1.0/robot/oToMessages/batchSend"));
-  assert.ok(harness.logs.some((entry) => entry.includes("webhook 回复失败")));
+  assert.ok(harness.logs.some((entry) => entry.includes("webhook 応答に失敗")));
 });
 
 test("sendText 无会话记录时给出可执行错误", async (t) => {
@@ -587,7 +587,7 @@ test("sendText 无会话记录时给出可执行错误", async (t) => {
   await harness.adapter.start();
   await assert.rejects(
     harness.adapter.sendText({ chatId: "cidUnknown", text: "hi" }),
-    (error: unknown) => error instanceof UserFacingError && /接收用户/.test((error as Error).message),
+    (error: unknown) => error instanceof UserFacingError && /受信ユーザー/.test((error as Error).message),
   );
 });
 
@@ -629,7 +629,7 @@ test("sendMedia 上传后经 webhook 发送 file 与 image 消息体", async (t)
   });
 });
 
-test("sendMedia 源文件缺失抛中文 UserFacingError", async (t) => {
+test("sendMedia 源ファイル缺失抛中文 UserFacingError", async (t) => {
   const harness = await makeHarness();
   t.after(cleanup(harness.dataDir, harness.mediaDir));
   t.after(() => harness.adapter.stop());
@@ -638,10 +638,10 @@ test("sendMedia 源文件缺失抛中文 UserFacingError", async (t) => {
     harness.adapter.sendMedia({
       chatId: "cidDM0001",
       kind: "file",
-      path: join(harness.mediaDir, "不存在的文件.bin"),
+      path: join(harness.mediaDir, "不存在的ファイル.bin"),
     }),
     (error: unknown) =>
-      error instanceof UserFacingError && /无法读取待发送的文件/.test((error as Error).message),
+      error instanceof UserFacingError && /読み取れません/.test((error as Error).message),
   );
   assert.equal(harness.restCalls.some((call) => call.path.startsWith("media/upload")), false);
 });
@@ -762,7 +762,7 @@ test("AI 卡片流：create/append/finish 调用序列与渲染", async (t) => {
   assert.equal(firstStream.method, "PUT");
   const firstStreamBody = bodyRecord(firstStream.body);
   assert.equal(firstStreamBody.isFinalize, false);
-  assert.equal(firstStreamBody.content, "正在思考…");
+  assert.equal(firstStreamBody.content, "思考中…");
 
   await harness.adapter.streamAppend(streamId, "第一段\n第二段");
   const appended = bodyRecord(harness.restCalls.filter((call) => call.path === "v1.0/card/streaming")[1]?.body);
@@ -804,14 +804,14 @@ test("AI 卡片创建失败降级：streamStart 不抛错，finish 直接 sendTe
 
   // 降级：不抛错（抛错会中断引擎投递分支，最终回复永远发不出去）。
   const { streamId } = await harness.adapter.streamStart("cidGRP0001");
-  assert.match(harness.logs.join("\n"), /AI 卡片不可用/);
+  assert.match(harness.logs.join("\n"), /AI カードが利用できません/);
   await harness.adapter.streamAppend(streamId, "进度行"); // 降级流 no-op，不抛错
   const result = await harness.adapter.streamFinish(streamId, "最终答案");
   const webhook = harness.webhookCalls.at(-1);
   assert.ok(webhook, "最终回复未发送");
   assert.equal(sentText(webhook.body), "最终答案");
   assert.equal(result.messageId, undefined);
-  await assert.rejects(harness.adapter.streamAppend("missing", "x"), /不明的DingTalk卡片流/);
+  await assert.rejects(harness.adapter.streamAppend("missing", "x"), /不明な DingTalk カードストリーム/);
 });
 
 test("AI 卡片收口失败不残留流记录（finally 清理）", async (t) => {
@@ -833,7 +833,7 @@ test("AI 卡片收口失败不残留流记录（finally 清理）", async (t) =>
   const { streamId } = await harness.adapter.streamStart("cidGRP0001");
   await assert.rejects(harness.adapter.streamFinish(streamId, "完成"), /收口失败/);
   // 流记录已被 finally 清理：再次 finish 视为不明流，而非复活旧卡片。
-  await assert.rejects(harness.adapter.streamFinish(streamId, "重试"), /不明的DingTalk卡片流/);
+  await assert.rejects(harness.adapter.streamFinish(streamId, "重试"), /不明な DingTalk カードストリーム/);
 });
 
 test("卡片请求业务码 403 同样退避重试一次", async (t) => {
@@ -873,7 +873,7 @@ test("testConnection 校验凭据", async (t) => {
   const harness = await makeHarness();
   t.after(cleanup(harness.dataDir, harness.mediaDir));
   t.after(() => harness.adapter.stop());
-  assert.deepEqual(await harness.adapter.testConnection(), { ok: true, detail: "DingTalk凭据校验通過。" });
+  assert.deepEqual(await harness.adapter.testConnection(), { ok: true, detail: "DingTalk 認証情報の検証に成功しました。" });
 
   const broken = await makeHarness({
     rest: async () => {

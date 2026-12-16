@@ -92,7 +92,7 @@ export interface WeixinDeps {
 
 const START_RETRY_DELAYS_MS = [1_000, 3_000, 5_000, 10_000, 30_000] as const;
 
-// qrUrl 是「扫码后打开」的落地链接（实测返回 text/html 落地页而非图片）——
+// qrUrl 是「扫码后打开」的落地链接（实测返回 text/html 落地页而非画像）——
 // 本地把它编码成标准二维码 PNG（同 WhatsApp 适配器的 qrcode.toDataURL モード）。
 // 旧实现 fetch 该链接会把 HTML 页面 base64 成 data:text/html 塞给 <Image>，
 // 手机端渲染为空白，ペアリング永远出不了码。
@@ -190,18 +190,18 @@ export class WeixinAdapter implements ChannelAdapter {
     const token = nonEmptyString(this.ctx.secrets.token);
     if (!token) {
       throw new UserFacingError(
-        "缺少WeChat登录凭据（token）。请在 Paseo → IM 中移除该接続，再スキャンペアリングWeChat机器人。",
+        "WeChat ログイン認証情報（token）がありません。Paseo → IM でこの接続を削除し、再スキャンして WeChat bot をペアリングしてください。",
       );
     }
     try {
       normalizeWeixinBaseUrl(this.ctx.config.baseUrl ?? WEIXIN_QR_BASE_URL);
     } catch {
       throw new UserFacingError(
-        "WeChat接続地址不受信任：必须是 https 且属于 weixin.qq.com 或 wechat.com ドメイン。请检查接続的 baseUrl 配置。",
+        "WeChat 接続アドレスが信頼できません。https で、weixin.qq.com または wechat.com ドメインである必要があります。接続の baseUrl 設定を確認してください。",
       );
     }
     if (this.ctx.signal.aborted) {
-      throw new UserFacingError("接続已停止，无法启动WeChat机器人。");
+      throw new UserFacingError("接続が停止しているため、WeChat bot を起動できません。");
     }
     await mkdir(this.ctx.mediaDir, { recursive: true });
     await this.state.load();
@@ -228,7 +228,7 @@ export class WeixinAdapter implements ChannelAdapter {
     const local = this.local;
     this.started = false;
     this.local = null;
-    local?.abort(new Error("WeChat接続已停止"));
+    local?.abort(new Error("WeChat 接続は停止しています"));
     clearTimeout(this.typing.timer ?? undefined);
     this.typing.timer = null;
     await this.monitorLoop?.catch(() => {});
@@ -243,7 +243,7 @@ export class WeixinAdapter implements ChannelAdapter {
           signal: AbortSignal.timeout(10_000),
         });
       } catch (error) {
-        this.ctx.log("warn", `通知WeChat服务停止失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `WeChat サービスの停止通知に失敗しました: ${(error as Error).message}`);
       }
     }
     await this.state.flush();
@@ -252,8 +252,8 @@ export class WeixinAdapter implements ChannelAdapter {
   /** Credential sanity probe for the settings screen. */
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     const token = nonEmptyString(this.ctx.secrets.token);
-    if (!token) return { ok: false, detail: "缺少WeChat登录凭据（token）。" };
-    if (this.started) return { ok: true, detail: "WeChat机器人已接続。" };
+    if (!token) return { ok: false, detail: "WeChat ログイン認証情報（token）がありません。" };
+    if (this.started) return { ok: true, detail: "WeChat bot が接続しました。" };
     try {
       const response = await this.deps.http("ilink/bot/msg/notifystart", { base_info: BASE_INFO }, {
         timeoutMs: 10_000,
@@ -264,17 +264,17 @@ export class WeixinAdapter implements ChannelAdapter {
         return {
           ok: false,
           detail: rejected === "-14"
-            ? "WeChat登录凭据已失效，请再スキャンペアリング。"
-            : `WeChat服务拒否了接続テスト（ret=${rejected}）。`,
+            ? "WeChat ログイン認証情報が失効しています。再スキャンしてペアリングしてください。"
+            : `WeChat サービスが接続テストを拒否しました（ret=${rejected}）。`,
         };
       }
       await this.deps.http("ilink/bot/msg/notifystop", { base_info: BASE_INFO }, {
         timeoutMs: 10_000,
         signal: AbortSignal.timeout(10_000),
       }).catch(() => {});
-      return { ok: true, detail: "WeChat服务接続正常。" };
+      return { ok: true, detail: "WeChat サービスへの接続は正常です。" };
     } catch (error) {
-      return { ok: false, detail: `WeChat服务接続失败：${(error as Error).message}` };
+      return { ok: false, detail: `WeChat サービスへの接続に失敗しました：${(error as Error).message}` };
     }
   }
 
@@ -308,7 +308,7 @@ export class WeixinAdapter implements ChannelAdapter {
         try {
           await this.accept(raw, signal);
         } catch (error) {
-          this.ctx.log("error", `处理WeChat消息失败: ${(error as Error).message}`);
+          this.ctx.log("error", `WeChat メッセージの処理に失敗しました: ${(error as Error).message}`);
         }
       }
       const buf = nonEmptyString(response.get_updates_buf);
@@ -328,8 +328,8 @@ export class WeixinAdapter implements ChannelAdapter {
         throw new WeixinApiError(
           rejected === "-14" ? "stale-token" : "updates-rejected",
           rejected === "-14"
-            ? "WeChat登录凭据已失效，请移除该接続后再スキャンペアリング。"
-            : "WeChat消息同步请求被拒否。",
+            ? "WeChat ログイン認証情報が失効しています。この接続を削除してから再スキャンしてペアリングしてください。"
+            : "WeChat メッセージ同期リクエストが拒否されました。",
           { providerCode: rejected },
         );
       }
@@ -354,8 +354,8 @@ export class WeixinAdapter implements ChannelAdapter {
           throw new WeixinApiError(
             rejected === "-14" ? "stale-token" : "start-rejected",
             rejected === "-14"
-              ? "WeChat登录凭据已失效，请移除该接続后再スキャンペアリング。"
-              : "WeChat账号接続启动失败，请稍后重试。",
+              ? "WeChat ログイン認証情報が失効しています。この接続を削除してから再スキャンしてペアリングしてください。"
+              : "WeChat アカウント接続の起動に失敗しました。後で再試行してください。",
             { providerCode: rejected },
           );
         }
@@ -386,7 +386,7 @@ export class WeixinAdapter implements ChannelAdapter {
     const { media, dropped } = await this.collectMedia(message, messageId, signal);
     if (!text && media.length === 0 && dropped > 0) {
       // 有界重试后仍下载失败：占位而非静默丢弃（静默丢弃会随游标推进永久丢失）
-      text = "[附件下载失败，请让对方重发]";
+      text = "[添付ファイルのダウンロードに失敗しました。相手に再送を依頼してください]";
     }
     if (!text && media.length === 0) {
       // No text and no downloadable media: noise, but do not reprocess it.
@@ -402,11 +402,11 @@ export class WeixinAdapter implements ChannelAdapter {
         contextToken,
         seq: message.seq,
         messageTimeMs: this.timestampOf(message, messageId, now),
-      }).catch((error) => this.ctx.log("warn", `保存WeChat会话凭据失败: ${(error as Error).message}`));
+      }).catch((error) => this.ctx.log("warn", `WeChat 会話認証情報の保存に失敗しました: ${(error as Error).message}`));
     }
     if (runId) {
       void this.state.rememberInboundRun(messageId, sender, runId)
-        .catch((error) => this.ctx.log("warn", `记录WeChat消息上下文失败: ${(error as Error).message}`));
+        .catch((error) => this.ctx.log("warn", `WeChat メッセージコンテキストの記録に失敗しました: ${(error as Error).message}`));
     }
     await this.state.markSeen(messageId);
     const replyTo = extractWeixinReplyReference(message);
@@ -467,7 +467,7 @@ export class WeixinAdapter implements ChannelAdapter {
         key = parseWeixinAesKey(source);
         url = weixinCdnDownloadUrl(asRecord(source.media));
       } catch (error) {
-        this.ctx.log("warn", `跳过不可解析的WeChat媒体项: ${(error as Error).message}`);
+        this.ctx.log("warn", `解析できない WeChat メディア項目をスキップしました: ${(error as Error).message}`);
         continue;
       }
       try {
@@ -480,7 +480,7 @@ export class WeixinAdapter implements ChannelAdapter {
         }
         const ciphertext = await this.deps.download(url, {
           signal,
-          maxBytes: maxBytes + (isImage ? 16 : 0), // 文件与图片同受 settings 上限约束
+          maxBytes: maxBytes + (isImage ? 16 : 0), // ファイル与画像同受 settings 上限约束
         });
         const plain = decryptWeixinMedia(ciphertext, key);
         const stem = `weixin-${sanitizeFilename(messageId)}-${index}`;
@@ -496,7 +496,7 @@ export class WeixinAdapter implements ChannelAdapter {
           name: isImage ? label : declaredName ?? label,
         });
       } catch (error) {
-        this.ctx.log("warn", `下载WeChat${isImage ? "图片" : "文件"}失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `WeChat${isImage ? "画像" : "ファイル"}失败: ${(error as Error).message}`);
         dropped += 1;
       }
     }
@@ -506,7 +506,7 @@ export class WeixinAdapter implements ChannelAdapter {
   async sendText(outbound: OutboundText): Promise<SendResult> {
     const signal = this.assertReady();
     const toUserId = nonEmptyString(outbound.chatId);
-    if (!toUserId) throw new UserFacingError("缺少发送目标（WeChatユーザー ID）。");
+    if (!toUserId) throw new UserFacingError("送信先（WeChat ユーザー ID）がありません。");
     const text = nonEmptyString(outbound.text);
     if (!text) return {};
     signal.throwIfAborted();
@@ -564,7 +564,7 @@ export class WeixinAdapter implements ChannelAdapter {
         this.ctx.log("info", `sendmessage ok to=${toUserId} client=${clientId} bytes=${text.length}`);
         const rejected = rejectedProviderResponse(response);
         if (rejected) {
-          throw new WeixinApiError("send-rejected", "WeChat服务拒否了回复消息。", { providerCode: rejected });
+          throw new WeixinApiError("send-rejected", "WeChat サービスが応答メッセージを拒否しました。", { providerCode: rejected });
         }
         return;
       } catch (error) {
@@ -581,13 +581,13 @@ export class WeixinAdapter implements ChannelAdapter {
   async sendMedia(outbound: OutboundMedia): Promise<SendResult> {
     const signal = this.assertReady();
     const toUserId = nonEmptyString(outbound.chatId);
-    if (!toUserId) throw new UserFacingError("缺少发送目标（WeChatユーザー ID）。");
+    if (!toUserId) throw new UserFacingError("送信先（WeChat ユーザー ID）がありません。");
     signal.throwIfAborted();
     let bytes: Buffer;
     try {
       bytes = await readFile(outbound.path);
     } catch (error) {
-      throw new UserFacingError(`无法读取待发送的${outbound.kind === "image" ? "图片" : "文件"}: ${(error as Error).message}`);
+      throw new UserFacingError(`送信予定の${outbound.kind === "image" ? "画像" : "ファイル"}を読み取れません: ${(error as Error).message}`);
     }
     const isImage = outbound.kind === "image";
     const mediaType = isImage ? 1 : 3;
@@ -614,7 +614,7 @@ export class WeixinAdapter implements ChannelAdapter {
       const uploadRejection = rejectedProviderResponse(upload);
       if (uploadRejection) {
         throw new WeixinSendError(
-          `WeChat服务拒否了ファイルアップロード请求（ret=${uploadRejection}）。`,
+          `WeChat サービスがファイルアップロードリクエストを拒否しました（ret=${uploadRejection}）。`,
           "upload-url-rejected",
           uploadRejection,
         );
@@ -626,7 +626,7 @@ export class WeixinAdapter implements ChannelAdapter {
       } catch (error) {
         throw toSendError(error instanceof WeixinApiError
           ? error
-          : new WeixinApiError("upload-failed", "WeChatファイルアップロード失败。", { cause: error }));
+          : new WeixinApiError("upload-failed", "WeChat ファイルのアップロードに失敗しました。", { cause: error }));
       }
       signal.throwIfAborted();
       const media = {
@@ -651,7 +651,7 @@ export class WeixinAdapter implements ChannelAdapter {
       }, { timeoutMs: DEFAULT_TIMEOUT_MS, signal });
       const sendRejection = rejectedProviderResponse(response);
       if (sendRejection) {
-        throw new WeixinSendError("WeChat服务拒否了文件消息。", "send-rejected", sendRejection);
+        throw new WeixinSendError("WeChat サービスがファイルメッセージを拒否しました。", "send-rejected", sendRejection);
       }
     } catch (error) {
       // 与 sendText 同款：无 HTTP 结论/5xx 的模糊失败可能已送达，返回 uncertain。
@@ -663,7 +663,7 @@ export class WeixinAdapter implements ChannelAdapter {
       try {
         await this.sendText({ chatId: toUserId, text: outbound.caption!.trim() });
       } catch (error) {
-        this.ctx.log("warn", `发送WeChat媒体说明文字失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `WeChat メディア説明テキストの送信に失敗しました: ${(error as Error).message}`);
       }
     }
     return { messageId: clientId };
@@ -688,7 +688,7 @@ export class WeixinAdapter implements ChannelAdapter {
         }, { timeoutMs: TYPING_SEND_TIMEOUT_MS, signal: local.signal });
         const ret = response.ret;
         if (ret !== undefined && ret !== 0) {
-          throw new WeixinApiError("config-rejected", "WeChat服务拒否了机器人配置请求。");
+          throw new WeixinApiError("config-rejected", "WeChat サービスが bot 設定リクエストを拒否しました。");
         }
         ticket = nonEmptyString(response.typing_ticket);
         if (!ticket) {
@@ -714,7 +714,7 @@ export class WeixinAdapter implements ChannelAdapter {
       this.clearTypingTimer();
       this.typing.stale = Boolean(this.typing.target && this.typing.ticket);
       this.typing.retryAt = this.deps.now() + TYPING_RETRY_DELAY_MS;
-      this.ctx.log("warn", `发送WeChat输入状態失败: ${(error as Error).message}`);
+      this.ctx.log("warn", `WeChat 入力状態の送信に失敗しました: ${(error as Error).message}`);
     }
   }
 
@@ -741,7 +741,7 @@ export class WeixinAdapter implements ChannelAdapter {
         if (generation !== this.typing.generation || !this.local || this.local.signal.aborted) return;
         this.typing.stale = Boolean(this.typing.target && this.typing.ticket);
         this.typing.retryAt = this.deps.now() + TYPING_RETRY_DELAY_MS;
-        this.ctx.log("warn", `WeChat输入状態保活失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `WeChat 入力状態のキープアライブに失敗しました: ${(error as Error).message}`);
       });
     }, this.deps.typingKeepaliveMs);
     timer.unref?.();
@@ -766,7 +766,7 @@ export class WeixinAdapter implements ChannelAdapter {
       }, { timeoutMs: 5_000, signal });
     } catch (error) {
       if (!signal.aborted) {
-        this.ctx.log("warn", `取消WeChat输入状態失败: ${(error as Error).message}`);
+        this.ctx.log("warn", `WeChat 入力状態のキャンセルに失敗しました: ${(error as Error).message}`);
       }
     } finally {
       if (stale && this.typing.ticket === ticket) this.typing.ticket = null;
@@ -782,7 +782,7 @@ export class WeixinAdapter implements ChannelAdapter {
   private assertReady(): AbortSignal {
     const local = this.local;
     if (!this.started || !local) {
-      throw new UserFacingError("WeChat机器人未接続，无法发送消息。");
+      throw new UserFacingError("WeChat bot が未接続のため、メッセージを送信できません。");
     }
     return local.signal;
   }
@@ -910,13 +910,13 @@ export function createPairingSession(
       waitingVerifyCode = true;
       lastStatus = {
         status: "pending",
-        detail: "WeChat要求ペアリング码验证：请在WeChat中查看ペアリング码，并在ペアリング界面提交后继续。",
+        detail: "WeChat がペアリングコードの検証を求めています。WeChat でペアリングコードを確認し、ペアリング画面で送信してから続行してください。",
       };
       return;
     }
     if (status === "verify_code_blocked") {
       doc.phase = "failed";
-      doc.error = "ペアリング码多次错误，请再スキャン生成新的二维码。";
+      doc.error = "ペアリングコードを複数回間違えました。再スキャンして新しい QR コードを生成してください。";
       lastStatus = { status: "failed", detail: doc.error };
       return;
     }
@@ -927,7 +927,7 @@ export function createPairingSession(
     }
     if (status === "binded_redirect") {
       doc.phase = "failed";
-      doc.error = "该WeChat账号已绑定其他客户端，请先解除绑定后重试。";
+      doc.error = "この WeChat アカウントは別のクライアントに連携済みです。先に連携を解除してから再試行してください。";
       lastStatus = { status: "failed", detail: doc.error };
       return;
     }
@@ -935,7 +935,7 @@ export function createPairingSession(
     const accountId = nonEmptyString(response.ilink_bot_id);
     const ownerUserId = nonEmptyString(response.ilink_user_id);
     if (!token || !accountId || !ownerUserId) {
-      throw new WeixinApiError("incomplete-login", "WeChat授权成功，但返回的账号凭据不完整。");
+      throw new WeixinApiError("incomplete-login", "WeChat 認証に成功しましたが、返却されたアカウント認証情報が不完全です。");
     }
     doc.base = weixinBaseFromServer(response.baseurl, doc.base ?? WEIXIN_QR_BASE_URL);
     doc.phase = "ok";
@@ -963,7 +963,7 @@ export function createPairingSession(
           ? error.message
           : error instanceof Error
             ? error.message
-            : "WeChatペアリング失败。";
+            : "WeChat ペアリングに失敗しました。";
         lastStatus = { status: "failed", detail: doc.error };
         // 尽力落盘：テスト清理/接続削除后 dataDir 可能已不存在，落盘失败不该炸后台任务。
         await persist().catch(() => {});
@@ -1000,7 +1000,7 @@ export function createPairingSession(
         doc = { version: 1, phase: "pending", qrcode: credentials.qrcode, qrUrl: credentials.qrUrl, base: WEIXIN_QR_BASE_URL };
         await persist();
       } catch (error) {
-        controller?.abort(new Error("ペアリング已取消"));
+        controller?.abort(new Error("ペアリングはキャンセルされました"));
         if (error instanceof UserFacingError) throw error;
         if (error instanceof WeixinApiError) throw new UserFacingError(error.message);
         throw error;
@@ -1012,7 +1012,7 @@ export function createPairingSession(
         if (!doc.qrcode) await session.start();
         if (doc.phase === "ok") return { status: "ok", fields: doc.fields ?? {} };
         if (doc.phase === "expired") return { status: "expired" };
-        if (doc.phase === "failed") return { status: "failed", detail: doc.error ?? "WeChatペアリング失败。" };
+        if (doc.phase === "failed") return { status: "failed", detail: doc.error ?? "WeChat ペアリングに失敗しました。" };
         ensureBackgroundLogin();
         const dataUrl = await qrDataUrl();
         if (doc.phase === "scanned") return { status: "scanned" };
@@ -1031,7 +1031,7 @@ export function createPairingSession(
 
     async stop(): Promise<void> {
       stopped = true;
-      controller?.abort(new Error("ペアリング已取消"));
+      controller?.abort(new Error("ペアリングはキャンセルされました"));
       controller = null;
       // 等后台单飞彻底静止再返回：调用方（manager 停会话/テスト清理）之后才可安全
       // 削除 dataDir，杜绝幽灵 persist 与目录削除竞态。
@@ -1040,7 +1040,7 @@ export function createPairingSession(
 
     async submitVerification(code: string): Promise<void> {
       const value = nonEmptyString(code);
-      if (!value) throw new UserFacingError("ペアリング码不能为空。");
+      if (!value) throw new UserFacingError("ペアリングコードは空にできません。");
       await load();
       doc.verifyCode = value;
       await persist();
@@ -1064,11 +1064,11 @@ export const definition: ChannelDefinition<WeixinConnection> = {
     requireFields(CHANNEL_SPECS.weixin.fields, fields);
     const { config, secrets } = defaultConfigure("weixin", fields);
     if (!secrets.token) {
-      throw new UserFacingError("缺少WeChat登录凭据（token），请通過QR ペアリング获取。");
+      throw new UserFacingError("WeChat ログイン認証情報（token）がありません。QR ペアリングで取得してください。");
     }
     const accountId = nonEmptyString(config.accountId);
     if (!accountId) {
-      throw new UserFacingError("缺少WeChat账号 ID（accountId），请通過QR ペアリング获取。");
+      throw new UserFacingError("WeChat アカウント ID（accountId）がありません。QR ペアリングで取得してください。");
     }
     const result: Record<string, unknown> = { accountId };
     const ownerUserId = nonEmptyString(config.ownerUserId);
@@ -1079,7 +1079,7 @@ export const definition: ChannelDefinition<WeixinConnection> = {
         normalizeWeixinBaseUrl(baseUrl);
       } catch {
         throw new UserFacingError(
-          "WeChat接続地址不受信任：必须是 https 且属于 weixin.qq.com 或 wechat.com ドメイン。",
+          "WeChat 接続アドレスが信頼できません。https で、weixin.qq.com または wechat.com ドメインである必要があります。",
         );
       }
       result.baseUrl = baseUrl;

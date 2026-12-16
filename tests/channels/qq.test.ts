@@ -430,7 +430,7 @@ describe("qq normalize", () => {
     assert.equal(media.name, "shot.png");
     assert.ok(media.path.startsWith(harness.mediaDir));
     assert.deepEqual([...await readFile(media.path)], [1, 2, 3]);
-    assert.ok(harness.logs.some((entry) => entry.includes("白名单")));
+    assert.ok(harness.logs.some((entry) => entry.includes("ホワイトリスト")));
     // 官方多 CDN 域（qq.com.cn / tencentcos.com / ugcimg.cn）同样放行。
     dispatch(socket, "C2C_MESSAGE_CREATE", c2cFrame({
       id: "MSG-IMG2",
@@ -633,7 +633,7 @@ describe("qq sendText", () => {
       } else if (index === 3) {
         assert.equal(body.msg_id, "MSG1", "提示占用最后一个被动额度");
         assert.equal(body.msg_type, 0);
-        assert.ok(String(body.content).includes("继续"));
+        assert.ok(String(body.content).includes("「続き」"));
       } else {
         assert.equal(body.msg_id, undefined, `分片 ${index} 应转为主动发送`);
         assert.equal(body.msg_type, 2);
@@ -665,13 +665,13 @@ describe("qq sendText", () => {
     dispatch(socket, "GROUP_AT_MESSAGE_CREATE", groupFrame());
     await waitFor(() => harness.messages.length === 1, "trigger message");
     for (let index = 0; index < 5; index += 1) {
-      await adapter.sendText({ chatId: "GRP1", text: `主动消息 ${index}` });
+      await adapter.sendText({ chatId: "GRP1", text: `能動メッセージ ${index}` });
     }
     await assert.rejects(
       () => adapter.sendText({ chatId: "GRP1", text: "第 6 条" }),
       (error: unknown) => {
         assert.ok(error instanceof UserFacingError);
-        assert.match(error.message, /5 条\/5 分钟/);
+        assert.match(error.message, /5 件\/5 分/);
         return true;
       },
     );

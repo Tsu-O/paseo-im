@@ -1,6 +1,6 @@
 /** bots-contract/v1 契约只读侧（paseo-im）：paseo-im-targets.json 加载 + 热载 + 单实例锁。
- * 契约单一事实源在 paseo-bots-plus/shared/bots-contract.ts；本文件为 paseo-im 侧的
- * zod 复刻（写入方是 bots+，本仓只读）。降级语义：桥故障/文件缺失/坏 JSON/坏版本
+ * 契约单一事实源在 paseo-bots-plus/shared/bots-contract.ts；本ファイル为 paseo-im 侧的
+ * zod 复刻（写入方是 bots+，本仓只读）。降级语义：桥故障/ファイル缺失/坏 JSON/坏版本
  * = 空注册表 + breadcrumb 日志，不阻塞核心环（fail-closed 到无 contract target）。 */
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -11,7 +11,7 @@ import { z } from "zod";
 export const CONTRACT_VERSION = "bots-contract/v1";
 
 /** F23 デフォルト敏感モード集（与 bots+ DEFAULT_SENSITIVE_PATTERNS 逐字对照，仅供テスト
- * 校验两侧一致；运行时 patterns 一律以契约文件携带的为准，本仓不下发规则）。 */
+ * 校验两侧一致；运行时 patterns 一律以契约ファイル携带的为准，本仓不下发规则）。 */
 export const DEFAULT_SENSITIVE_PATTERNS: string[] = [
   "sk-[A-Za-z0-9]{20,}",
   "ghp_[A-Za-z0-9]{36}",
@@ -102,7 +102,7 @@ function pidAlive(pid: number): boolean {
 
 export interface BotsContractLoaderOptions {
   log: BreadcrumbLog;
-  /** 契约文件完整路径；缺省按 home/env 推导 paseo-im-targets.json。 */
+  /** 契约ファイル完整路径；缺省按 home/env 推导 paseo-im-targets.json。 */
   file?: string;
   home?: string;
   /** 热载去抖（生产デフォルト 500ms）。 */
@@ -187,7 +187,7 @@ export class BotsContractLoader {
     }
   }
 
-  /** 重读契约文件；任何失败都降级为空注册表 + breadcrumb，绝不抛出。 */
+  /** 重读契约ファイル；任何失败都降级为空注册表 + breadcrumb，绝不抛出。 */
   reload(): Promise<void> {
     const next = this.reloadChain.then(() => this.reloadOnce());
     this.reloadChain = next.catch(() => {});
@@ -272,7 +272,7 @@ export class BotsContractLoader {
   private startWatch(): void {
     const dir = dirname(this.file);
     const onEvent = (_event: string, filename: string | null): void => {
-      // 只关心契约文件本身；锁文件/临时文件的 churn 忽略。
+      // 只关心契约ファイル本身；锁ファイル/临时ファイル的 churn 忽略。
       if (filename !== null && filename !== basename(this.file)) return;
       this.scheduleReload();
     };

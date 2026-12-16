@@ -178,7 +178,7 @@ export class MatrixAdapter implements ChannelAdapter {
           this.accessToken = "";
           this.stateSignature = ""; // 会话变更必须落盘
           await this.persistState();
-          this.ctx.log("warn", "保存済み的 Matrix 会话已失效，正在用パスワード重新登录。");
+          this.ctx.log("warn", "保存済みの Matrix セッションが失効しました。パスワードで再ログインしています。");
         }
       }
       if (!password) {

@@ -139,7 +139,7 @@ function assertAccepted(response: Record<string, unknown> | undefined, action: s
   const errcode = response?.errcode;
   if (errcode === undefined) return;
   if (toNumber(errcode) !== 0) {
-    throw new DingTalkApiError(`DingTalk${action}被拒否：${str(response?.errmsg) ?? String(errcode)}。`, {
+    throw new DingTalkApiError(`DingTalk${action}が拒否されました：${str(response?.errmsg) ?? String(errcode)}。`, {
       providerCode: typeof errcode === "number" || typeof errcode === "string" ? errcode : undefined,
     });
   }
@@ -179,7 +179,7 @@ export function cardMarkdown(text: string): string {
     .join("");
 }
 
-/** REST/卡片协议封装：令牌缓存、webhook 与机器人发送、媒体上传下载地址、AI 卡片流。 */
+/** REST/卡片协议封装：令牌缓存、webhook 与机器人发送、メディアをアップロード下载地址、AI 卡片流。 */
 export class DingTalkApi {
   private readonly rest: DingtalkDeps["rest"];
   private readonly webhook: DingtalkDeps["webhook"];
@@ -237,7 +237,7 @@ export class DingTalkApi {
       appSecret: this.clientSecret,
     });
     const value = str(response?.accessToken);
-    if (!value) throw new DingTalkApiError("DingTalk服务没有返回访问令牌。");
+    if (!value) throw new DingTalkApiError("DingTalk サービスがアクセストークンを返しませんでした。");
     const expireIn = toNumber(response?.expireIn ?? response?.expiresIn);
     const seconds = Number.isFinite(expireIn) && expireIn > 0 ? expireIn : 7200;
     this.tokenCache = { value, expiresAt: this.nowFn() + Math.max(1_000, (seconds - 60) * 1_000) };
@@ -246,7 +246,7 @@ export class DingTalkApi {
 
   async sendWebhookText(url: string, content: string): Promise<void> {
     const response = asRecord(await this.webhook(url, { msgtype: "text", text: { content } }));
-    assertAccepted(response, "回复消息");
+    assertAccepted(response, "メッセージに返信");
   }
 
   async sendWebhookMedia(url: string, kind: "image" | "file", mediaId: string, fileName: string): Promise<void> {
@@ -255,7 +255,7 @@ export class DingTalkApi {
         ? { msgtype: "image", image: { media_id: mediaId } }
         : { msgtype: "file", file: { media_id: mediaId, fileName } };
     const response = asRecord(await this.webhook(url, body));
-    assertAccepted(response, "媒体消息");
+    assertAccepted(response, "メディアメッセージ");
   }
 
   async robotSendText(target: RobotTarget, content: string): Promise<void> {
@@ -281,7 +281,7 @@ export class DingTalkApi {
         : { userIds: [target.userId ?? ""] }),
     };
     const response = await this.call(path, body, token);
-    if (response?.errcode !== undefined) assertAccepted(response, "主动消息");
+    if (response?.errcode !== undefined) assertAccepted(response, "能動メッセージ");
   }
 
   /** oapi /media/upload（multipart FieldType file/image）→ media_id。 */
@@ -291,18 +291,18 @@ export class DingTalkApi {
     form.append("media", new Blob([bytes], { type: mime ?? "application/octet-stream" }), fileName);
     const path = `media/upload?access_token=${encodeURIComponent(token)}&type=${kind}`;
     const response = asRecord(await this.rest(path, form, DINGTALK_OAPI_BASE));
-    assertAccepted(response, "媒体上传");
+    assertAccepted(response, "メディアをアップロード");
     const mediaId = str(response?.media_id);
-    if (!mediaId) throw new DingTalkApiError("DingTalk服务没有返回 media_id。");
+    if (!mediaId) throw new DingTalkApiError("DingTalk サービスが media_id を返しませんでした。");
     return mediaId;
   }
 
-  /** downloadCode → 下载地址（需机器人“企业内机器人发送消息”权限）。 */
+  /** downloadCode → 下载地址（需机器人“企业内机器人メッセージを送信”权限）。 */
   async downloadUrl(downloadCode: string, robotCode: string): Promise<string> {
     const token = await this.token();
     const response = await this.call("v1.0/robot/messageFiles/download", { downloadCode, robotCode }, token);
     const url = str(response?.downloadUrl) ?? str(response?.download_url);
-    if (!url) throw new DingTalkApiError("DingTalk服务没有返回媒体下载地址。");
+    if (!url) throw new DingTalkApiError("DingTalk サービスがメディアダウンロードアドレスを返しませんでした。");
     return url;
   }
 

@@ -35,7 +35,7 @@ const INTENT_GROUP_AND_C2C = 1 << 25;
 const MAX_CHUNK_CHARS = 3_800;
 /** 平台拒否 markdown 模板时的业务码。 */
 const MARKDOWN_REJECTION_CODES = new Set([400_340_90]);
-const PARTIAL_REPLY_NOTICE = "回答较长，后续内容未能通過 QQ 完整发送，请回复“继续”。";
+const PARTIAL_REPLY_NOTICE = "応答が長く、続きの内容を QQ で完全に送信できませんでした。「続き」と返信してください。";
 const PASSIVE_LIMIT = { c2c: 4, group: 5 } as const;
 const PASSIVE_WINDOW_MS = { c2c: 60 * 60_000, group: 5 * 60_000 } as const;
 const GROUP_PROACTIVE_LIMIT = 5;
@@ -129,13 +129,13 @@ export function defaultDeps(options: {
     if (!response.ok) {
       if (response.status >= 400 && response.status < 500) {
         throw new UserFacingError(
-          `QQ 开放平台拒否了凭据（HTTP ${response.status}）：请检查 AppID 与 AppSecret 是否正确。${parsed.message ? ` 平台返回：${parsed.message}` : ""}`,
+          `QQ オープンプラットフォームが認証情報を拒否しました（HTTP ${response.status}）：AppID と AppSecret が正しいか確認してください。${parsed.message ? ` 平台返回：${parsed.message}` : ""}`,
         );
       }
-      throw new Error(`获取 QQ 访问令牌失败（HTTP ${response.status}）：${text.slice(0, 200)}`);
+      throw new Error(`QQ アクセストークンの取得に失敗しました（HTTP ${response.status}）：${text.slice(0, 200)}`);
     }
     if (!parsed.access_token) {
-      throw new Error(`QQ 访问令牌响应缺少 access_token：${text.slice(0, 200)}`);
+      throw new Error(`QQ アクセストークン応答に access_token がありません：${text.slice(0, 200)}`);
     }
     cached = { token: parsed.access_token, expiresAt: Date.now() + (parsed.expires_in ?? 7_200) * 1000 };
     return cached.token;
@@ -170,7 +170,7 @@ export function defaultDeps(options: {
       const bizCode = typeof detail.code === "number" ? detail.code : undefined;
       const bizMessage = typeof detail.message === "string" ? detail.message : text.slice(0, 200);
       throw new QqApiError(
-        `QQ API ${method} ${path} 失败（HTTP ${response.status}）：${bizMessage}`,
+        `QQ API ${method} ${path} に失敗しました（HTTP ${response.status}）：${bizMessage}`,
         response.status,
         bizCode,
       );
@@ -200,7 +200,7 @@ export function defaultDeps(options: {
           } else {
             ws.addEventListener("error", (event: Event) => {
               const error = "error" in event ? event.error : undefined;
-              listener({ type, error: error ?? new Error("QQ WebSocket 接続错误") });
+              listener({ type, error: error ?? new Error("QQ WebSocket 接続エラー") });
             });
           }
         },
@@ -359,7 +359,7 @@ export function createAdapter(
       try {
         await atomicWrite(statePath, state);
       } catch (error) {
-        ctx.log("warn", `QQ 状態保存失败：${error instanceof Error ? error.message : String(error)}`);
+        ctx.log("warn", `QQ 状態の保存に失敗しました：${error instanceof Error ? error.message : String(error)}`);
       }
     });
   }
@@ -370,7 +370,7 @@ export function createAdapter(
     try {
       current.send(JSON.stringify(payload));
     } catch (error) {
-      ctx.log("warn", `QQ WebSocket 发送失败：${error instanceof Error ? error.message : String(error)}`);
+      ctx.log("warn", `QQ WebSocket の送信に失敗しました：${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -419,7 +419,7 @@ export function createAdapter(
     try {
       frame = JSON.parse(raw) as GatewayFrame;
     } catch {
-      ctx.log("warn", "QQ 网关帧解析失败，已忽略。");
+      ctx.log("warn", "QQ ゲートウェイフレームの解析に失敗しました。無視しました。");
       return;
     }
     if (typeof frame.s === "number") lastSeq = frame.s;
@@ -448,12 +448,12 @@ export function createAdapter(
             const sessionIdValue = asRecord(frame.d).session_id;
             if (typeof sessionIdValue === "string" && sessionIdValue) sessionId = sessionIdValue;
             reconnectAttempt = 0;
-            ctx.log("info", "QQ 网关接続準備完了。");
+            ctx.log("info", "QQ ゲートウェイ接続の準備が完了しました。");
             break;
           }
           case "RESUMED": {
             reconnectAttempt = 0;
-            ctx.log("info", "QQ 网关会话已恢复。");
+            ctx.log("info", "QQ ゲートウェイセッションが復旧しました。");
             break;
           }
           case "C2C_MESSAGE_CREATE":
@@ -475,7 +475,7 @@ export function createAdapter(
       }
       case GATEWAY_OP.RECONNECT: {
         // 服务端要求重连：保留会话，恢复路径走 RESUME。
-        ctx.log("info", "QQ 网关要求重连。");
+        ctx.log("info", "QQ ゲートウェイが再接続を要求しています。");
         reconnectAttempt = 0;
         closeCurrent();
         scheduleReconnect();
@@ -486,7 +486,7 @@ export function createAdapter(
           sessionId = null;
           lastSeq = null;
         }
-        ctx.log("warn", "QQ 网关会话失效，正在重连。");
+        ctx.log("warn", "QQ ゲートウェイセッションが無効になりました。再接続しています。");
         closeCurrent();
         scheduleReconnect();
         break;
@@ -501,7 +501,7 @@ export function createAdapter(
     if (code === 4004) {
       authFatal = true;
       ctx.onError(new UserFacingError(
-        "QQ 鉴权失败（WebSocket 关闭码 4004）：请检查 AppID 与 AppSecret 是否正确，以及机器人是否已在平台启用。",
+        "QQ 認証に失敗しました（WebSocket クローズコード 4004）：AppID と AppSecret が正しいか、および bot がプラットフォームで有効か確認してください。",
       ));
       return;
     }
@@ -510,10 +510,10 @@ export function createAdapter(
 
   async function connect(): Promise<void> {
     const gatewayUrl = str(asRecord(await deps.api("/gateway", "GET")).url);
-    if (!gatewayUrl) throw new Error("QQ 网关地址响应无效：缺少 url 字段。");
+    if (!gatewayUrl) throw new Error("QQ ゲートウェイアドレスの応答が無効です。url フィールドがありません。");
     const token = await deps.api(TOKEN_PATH, "POST");
     authToken = typeof token === "string" ? token : null;
-    if (!authToken) throw new Error("QQ 访问令牌为空，无法接続网关。");
+    if (!authToken) throw new Error("QQ アクセストークンが空のため、ゲートウェイに接続できません。");
     const ws = deps.createWs(gatewayUrl);
     socket = ws;
     intentionalClose = false;
@@ -549,10 +549,10 @@ export function createAdapter(
   }
 
   async function start(): Promise<void> {
-    if (!appId) throw new UserFacingError("缺少 AppID：请在接続设置中填写 QQ 开放平台的 AppID。");
+    if (!appId) throw new UserFacingError("AppID がありません。接続設定に QQ オープンプラットフォームの AppID を入力してください。");
     const appSecret = ctx.secrets.appSecret?.trim() ?? "";
     if (!appSecret) {
-      throw new UserFacingError("缺少 AppSecret：请在接続设置中填写 QQ 开放平台的 AppSecret 后重试。");
+      throw new UserFacingError("AppSecret がありません。接続設定に QQ オープンプラットフォームの AppSecret を入力して再試行してください。");
     }
     await loadState();
     ctx.signal.addEventListener("abort", () => { void stop(); }, { once: true });
@@ -610,11 +610,11 @@ export function createAdapter(
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const declaredLength = Number(response.headers.get("content-length"));
     if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-      throw new Error(`附件 ${Math.ceil(declaredLength / 1024 / 1024)}MB 超过下载上限`);
+      throw new Error(`添付ファイルがダウンロード上限 ${Math.ceil(declaredLength / 1024 / 1024)}MB を超えています`);
     }
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.byteLength > maxBytes) {
-      throw new Error(`附件 ${Math.ceil(buffer.byteLength / 1024 / 1024)}MB 超过下载上限`);
+      throw new Error(`添付ファイルがダウンロード上限 ${Math.ceil(buffer.byteLength / 1024 / 1024)}MB を超えています`);
     }
     await mkdir(ctx.mediaDir, { recursive: true, mode: 0o700 });
     const path = join(ctx.mediaDir, `${randomUUID()}-${safeFilename(filename)}`);
@@ -636,13 +636,13 @@ export function createAdapter(
       const attachment = asRecord(entry);
       const url = str(attachment.url)?.trim();
       if (!url || !isAllowedAttachmentUrl(url)) {
-        ctx.log("warn", `QQ 附件来源不在白名单（.qq.com/.qq.com.cn/.qpic.cn/.myqcloud.com/.tencentcos.com/.ugcimg.cn），已跳过：${url?.slice(0, 120) ?? "(无 URL)"}`);
+        ctx.log("warn", `QQ 添付ファイルのソースがホワイトリスト外です（.qq.com/.qq.com.cn/.qpic.cn/.myqcloud.com/.tencentcos.com/.ugcimg.cn）。スキップしました：${url?.slice(0, 120) ?? "(无 URL)"}`);
         continue;
       }
       try {
         media.push(await downloadAttachment(attachment, url, maxBytes));
       } catch (error) {
-        ctx.log("warn", `QQ 附件下载失败，已跳过：${error instanceof Error ? error.message : String(error)}`);
+        ctx.log("warn", `QQ 添付ファイルのダウンロードに失敗しました。スキップしました：${error instanceof Error ? error.message : String(error)}`);
       }
     }
     return media;
@@ -664,7 +664,7 @@ export function createAdapter(
     const senderId = str(author.member_openid) ?? str(author.user_openid) ?? str(author.id);
     if (!chatId || !senderId) {
       saveState();
-      ctx.log("warn", "QQ 消息缺少会话或发送者标识，已忽略。");
+      ctx.log("warn", "QQ メッセージに会話または送信者の識別子がありません。無視しました。");
       return;
     }
 
@@ -717,7 +717,7 @@ export function createAdapter(
     }
     if (proactiveGroupSends.length >= GROUP_PROACTIVE_LIMIT) {
       throw new UserFacingError(
-        "QQ 群主动消息已达频率上限（5 条/5 分钟）：请稍后重试，或回复群内消息触发被动发送。",
+        "QQ グループ能動メッセージがレート上限（5 件/5 分）に達しました。後で再試行するか、グループ内メッセージへの返信で受動送信をトリガーしてください。",
       );
     }
     proactiveGroupSends.push(now);
@@ -769,7 +769,7 @@ export function createAdapter(
       return await sendChunk(scope, chatId, chunk, msgId, msgSeq, "markdown");
     } catch (error) {
       if (!isMarkdownRejection(error)) throw error;
-      ctx.log("warn", `QQ 拒否 markdown（${error.bizCode ?? "不明错误码"}），本条回退纯文本重发。`);
+      ctx.log("warn", `QQ が markdown を拒否しました（${error.bizCode ?? "不明なエラーコード"}）。このメッセージはプレーンテキストにフォールバックして再送します。`);
       return sendChunk(scope, chatId, chunk, msgId, msgSeq, "plain");
     }
   }
@@ -813,7 +813,7 @@ export function createAdapter(
           passiveUsed.set(noticeMsgId, (passiveUsed.get(noticeMsgId) ?? 0) + 1);
         }
       } catch (error) {
-        ctx.log("warn", `QQ 长回复提示发送失败：${error instanceof Error ? error.message : String(error)}`);
+        ctx.log("warn", `QQ 長文応答通知の送信に失敗しました：${error instanceof Error ? error.message : String(error)}`);
       }
       // 提示发出后，剩余分片全部转主动发送（无 msg_id）。
       for (; index < chunks.length; index += 1) {
@@ -833,7 +833,7 @@ export function createAdapter(
         msg_seq: nextSeq(),
       });
     } catch (error) {
-      ctx.log("warn", `QQ 输入状態发送失败：${error instanceof Error ? error.message : String(error)}`);
+      ctx.log("warn", `QQ 入力状態の送信に失敗しました：${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

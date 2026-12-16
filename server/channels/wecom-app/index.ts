@@ -175,13 +175,13 @@ export class WecomAppAdapter implements ChannelAdapter {
     try {
       this.#state = (await readJson(join(this.#ctx.dataDir, "wecom-app-state.json"), (value) => adapterStateSchema.parse(value))) ?? emptyState();
     } catch (error) {
-      // 对齐 wecom #loadState：状態文件损坏时重置空状態并告警，不让启动失败。
+      // 对齐 wecom #loadState：状態ファイル损坏时重置空状態并告警，不让启动失败。
       this.#state = emptyState();
-      this.#ctx.log("warn", `WeCom アプリ状態文件损坏，已重置去重与会话记录：${error instanceof Error ? error.message : String(error)}`);
+      this.#ctx.log("warn", `WeCom アプリの状態ファイルが破損しています。重複排除と会話記録をリセットしました：${error instanceof Error ? error.message : String(error)}`);
     }
     const base = cleanString(this.#ctx.config.callbackBaseUrl)!;
     // 日志不得携带路由中的 callbackSecret 段（机密不进日志）。
-    this.#ctx.log("info", `WeCom アプリ回调已监听：${base}${redactCallbackPath(this.#registeredRoute)}`);
+    this.#ctx.log("info", `WeCom アプリのコールバックをリッスン中：${base}${redactCallbackPath(this.#registeredRoute)}`);
     this.#startHealthLoop();
   }
 
@@ -204,20 +204,20 @@ export class WecomAppAdapter implements ChannelAdapter {
     const token = cleanString(this.#ctx.secrets.token);
     const aesKey = cleanString(this.#ctx.secrets.encodingAESKey);
     if (!secret) {
-      throw new UserFacingError("缺少アプリ Secret：请在接続凭据中填写WeCom自建应用的 Secret。");
+      throw new UserFacingError("アプリ Secret がありません。接続の認証情報に WeCom 自建アプリの Secret を入力してください。");
     }
     if (!token) {
-      throw new UserFacingError("缺少コールバック Token：请在WeCom后台“メッセージ受信”配置中复制 Token，并填入接続凭据。");
+      throw new UserFacingError("コールバック Token がありません。WeCom 管理画面の「メッセージ受信」設定から Token をコピーし、接続の認証情報に入力してください。");
     }
     if (!aesKey || !/^[A-Za-z0-9]{43}$/.test(aesKey)) {
-      throw new UserFacingError("EncodingAESKey 不合法：应为 43 位字母或数字，请在WeCom后台“メッセージ受信”配置中复制完整 EncodingAESKey。");
+      throw new UserFacingError("EncodingAESKey が不正です。43 桁の英数字である必要があります。WeCom 管理画面の「メッセージ受信」設定から完全な EncodingAESKey をコピーしてください。");
     }
     if (!/^[0-9a-f]{32}$/i.test(config.callbackSecret)) {
-      throw new UserFacingError("callbackSecret 不合法：应为 32 位十六进制字符串，请重新保存接続以重新生成。");
+      throw new UserFacingError("callbackSecret が不正です。32 桁の16進文字列である必要があります。接続を再保存して再生成してください。");
     }
     if (!cleanString(config.callbackBaseUrl)) {
       throw new UserFacingError(
-        "需要公网可达的回调基址：请在接続配置中填写 callbackBaseUrl（例如 https://your-domain.com），WeCom后台的回调 URL 必须能通過公网访问本服务。",
+        "公開到達可能なコールバック base URL が必要です。接続設定に callbackBaseUrl（例 https://your-domain.com）を入力してください。WeCom 管理画面のコールバック URL は公開ネットワークからこのサービスに到達できる必要があります。",
       );
     }
   }
@@ -228,7 +228,7 @@ export class WecomAppAdapter implements ChannelAdapter {
       while (!this.#stopController.signal.aborted && !this.#ctx.signal.aborted) {
         try {
           await this.#api.health(this.#stopController.signal);
-          this.#ctx.log("info", "WeCom アプリ凭据校验通過");
+          this.#ctx.log("info", "WeCom アプリ認証情報の検証に成功しました");
           return;
         } catch (error) {
           if (this.#stopController.signal.aborted || this.#ctx.signal.aborted) return;
@@ -245,7 +245,7 @@ export class WecomAppAdapter implements ChannelAdapter {
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     try {
       await this.#api.health();
-      return { ok: true, detail: "WeCom凭据有效，可以正常发送消息。" };
+      return { ok: true, detail: "WeCom 認証情報は有効です。正常にメッセージを送信できます。" };
     } catch (error) {
       return { ok: false, detail: error instanceof Error ? error.message : String(error) };
     }
@@ -253,7 +253,7 @@ export class WecomAppAdapter implements ChannelAdapter {
 
   async sendText(outbound: OutboundText): Promise<SendResult> {
     const text = outbound.text.replace(/\s+$/u, "");
-    if (!text) throw new Error("sendText 需要非空文本");
+    if (!text) throw new Error("sendText には空でないテキストが必要です");
     const chunks = splitChunks(text, this.capabilities.maxChunkChars).flatMap((piece) => splitUtf8ByBytes(piece, WECOM_APP_TEXT_MAX_BYTES));
     const kind = this.#state.chats[outbound.chatId] ?? "dm";
     const key = `${kind}:${outbound.chatId}`;
@@ -335,9 +335,9 @@ export class WecomAppAdapter implements ChannelAdapter {
   async #emitWithMedia(normalized: NormalizedMessage, message: WecomAppInboundMessage, key: string): Promise<void> {
     const media = await this.#downloadInboundImage(message);
     if (!media) {
-      // 下载失败/タイムアウト不得静默丟消息：降级为无图文本继续回合；纯图片（无文字）
-      // 用占位文本，让发送者知道图片未被处理。
-      this.#emit({ ...normalized, text: normalized.text ?? "[图片]" }, key);
+      // 下载失败/タイムアウト不得静默丟消息：降级为无图文本继续回合；纯画像（无文字）
+      // 用占位文本，让发送者知道画像未被处理。
+      this.#emit({ ...normalized, text: normalized.text ?? "[画像]" }, key);
       return;
     }
     this.#emit({ ...normalized, media: [media] }, key);
@@ -347,7 +347,7 @@ export class WecomAppAdapter implements ChannelAdapter {
     try {
       this.#ctx.onMessage(message);
     } catch (error) {
-      this.#ctx.log("error", `入站消息处理失败：${error instanceof Error ? error.message : String(error)}`);
+      this.#ctx.log("error", `受信メッセージの処理に失敗しました：${error instanceof Error ? error.message : String(error)}`);
       this.#closeWindow(key);
     }
   }
@@ -419,7 +419,7 @@ export class WecomAppAdapter implements ChannelAdapter {
         const response = await this.#fetch_(url, {
           signal: AbortSignal.any([this.#ctx.signal, AbortSignal.timeout(this.#picDownloadTimeoutMs)]),
         });
-        if (!response.ok) throw new WecomAppApiError("download-failed", `图片下载失败（HTTP ${response.status}）`);
+        if (!response.ok) throw new WecomAppApiError("download-failed", `画像のダウンロードに失敗しました（HTTP ${response.status}）`);
         mime = response.headers.get("content-type");
         data = Buffer.from(await response.arrayBuffer());
       } else {
@@ -431,7 +431,7 @@ export class WecomAppAdapter implements ChannelAdapter {
         name = downloaded.filename;
       }
       if (data.length > maxBytes) {
-        this.#ctx.log("warn", `图片超过 ${limitMb}MB 下载上限，已降级为无图文本`);
+        this.#ctx.log("warn", `画像がダウンロード上限 ${limitMb}MB を超えています。画像なしテキストにフォールバックしました`);
         return null;
       }
       const ext = extensionFor(mime, url);
@@ -445,7 +445,7 @@ export class WecomAppAdapter implements ChannelAdapter {
         name: name ?? `wecom-app-${msgid}${ext}`,
       };
     } catch (error) {
-      this.#ctx.log("warn", `图片下载失败，已降级为无图文本：${error instanceof Error ? error.message : String(error)}`);
+      this.#ctx.log("warn", `画像のダウンロードに失敗しました。画像なしテキストにフォールバックします：${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -466,7 +466,7 @@ export class WecomAppAdapter implements ChannelAdapter {
     void this.#chain.run(async () => {
       await atomicWrite(join(this.#ctx.dataDir, "wecom-app-state.json"), this.#state);
     }).catch((error: unknown) => {
-      this.#ctx.log("warn", `状態保存失败：${error instanceof Error ? error.message : String(error)}`);
+      this.#ctx.log("warn", `状態の保存に失敗しました：${error instanceof Error ? error.message : String(error)}`);
     });
   }
 }
@@ -493,18 +493,18 @@ export function configureWecomApp(fields: Record<string, string>): ConfiguredFie
   const { config, secrets } = defaultConfigure("wecom-app", fields);
   const aesKey = secrets.encodingAESKey;
   if (!aesKey || !/^[A-Za-z0-9]{43}$/.test(aesKey)) {
-    throw new UserFacingError("EncodingAESKey 不合法：应为 43 位字母或数字，请在WeCom后台“メッセージ受信”配置中复制完整 EncodingAESKey。");
+    throw new UserFacingError("EncodingAESKey が不正です。43 桁の英数字である必要があります。WeCom 管理画面の「メッセージ受信」設定から完全な EncodingAESKey をコピーしてください。");
   }
   for (const key of ["callbackBaseUrl", "apiBaseUrl"] as const) {
     const value = config[key];
     if (typeof value === "string" && value && !/^https?:\/\//i.test(value)) {
-      throw new UserFacingError(`${key === "callbackBaseUrl" ? "回调基址" : "API プロキシアドレス"}必须是 http(s) 地址。`);
+      throw new UserFacingError(`${key === "callbackBaseUrl" ? "コールバック base URL" : "API プロキシアドレス"}は http(s) アドレスである必要があります。`);
     }
   }
   const providedSecret = typeof config.callbackSecret === "string" ? config.callbackSecret.toLowerCase() : "";
   if (providedSecret) {
     if (!/^[0-9a-f]{32}$/.test(providedSecret)) {
-      throw new UserFacingError("callbackSecret 不合法：应为 32 位十六进制字符串。");
+      throw new UserFacingError("callbackSecret が不正です。32 桁の16進文字列である必要があります。");
     }
     config.callbackSecret = providedSecret;
   } else {

@@ -15,7 +15,7 @@ function transformInline(line: string): string {
     .map((part, index) => {
       if (index % 2 === 1) return part;
       return part
-        // [text](url) 与 ![alt](url) → <url|text>（Slack 文本不内联渲染图片）
+        // [text](url) 与 ![alt](url) → <url|text>（Slack 文本不内联渲染画像）
         .replace(
           /!?\[([^\]\n]*)\]\(([^)\s]+)\)/g,
           (_match: string, label: string, url: string) =>

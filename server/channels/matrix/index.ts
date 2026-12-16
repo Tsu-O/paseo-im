@@ -30,7 +30,7 @@ export const definition: ChannelDefinition<MatrixConnection> = {
     }
     const { config, secrets } = defaultConfigure("matrix", fields);
     if (!secrets.accessToken && !secrets.password) {
-      throw new UserFacingError("Access Token 与パスワード至少填写一项（二选一）。");
+      throw new UserFacingError("Access Token またはパスワードの少なくとも一方を入力してください（どちらか一方）。");
     }
     return {
       config: { ...config, homeserver, userId, authMode: secrets.accessToken ? "token" : "password" },

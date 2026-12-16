@@ -230,3 +230,13 @@ PASEO_HOME=$T paseo daemon stop --home $T
 **修復**: `supportsToolGrants` を server/bots-bridge.ts に再現し、非対応 provider では toolPolicy ごと省略。
 
 **検証**: tests/bots-bridge.test.ts — devin で toolPolicy 省略、claude で grant 付与の両ケース。
+
+## 11. 翻訳変更でテストが失敗ではなくハングする (文字列依存ポーリング)
+
+**現象**: ユーザー向け文字列の翻訳後、`wecom-app` テストが失敗ではなく timeout まで無応答でハングした。
+
+**根因**: テスト内に「ログ文字列を条件にした deferred/poll 待機」があると、ソース側文字列が変わった時に条件が永遠に満たされずハングする。例: `if (message.includes("凭据校验通過")) recovered.resolve()` — ソースが `検証に成功` に変わると resolve されない。assertion 失敗と違いエラーが出ないため診断が難しい。
+
+**修復**: 待機条件の文字列もアサーションと同じく翻訳対象。テスト修正時は `includes(` / `startsWith(` / regex をアサーション用途・待機用途の両方で洗うこと。
+
+**検証**: tests/channels/wecom-app.test.ts — 起動ヘルスチェック待機・コールバックリッスンログの2箇所。

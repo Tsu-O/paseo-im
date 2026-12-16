@@ -105,3 +105,9 @@ await client.close();
 5. 全新安装修复（issue #1）：**已闭环**（2026-11-25）——registry pin 切到 `v0.1.4`（`bfc4fd2`），干净 `PASEO_HOME` + Paseo 0.16.2 实机 `paseo plugin add clarephang/im` 成功（`running` / `Plugin ready` / `im.list` 12 渠道），issue 已回帖关闭。兼容下界 `>=0.16.0`：0.15.4 报告者需先升级宿主。
 6. Paseo 0.17+ 支持：**已解并本机验收**（2026-12-05）——原先 `>=0.16.0 <0.17.0` 把宿主升级直接拒装。现改为运行时从运行中的 Paseo 解析其自带 `@getpaseo/client`，`appVersion` 取真实版本，类型从插件 SDK 推导，`@getpaseo/client` 退回 devDependencies；`requirements.paseo` 只留 `>=0.16.0`。验收：本机 Paseo 0.19.1 + 隔离 `PASEO_HOME`/独立端口，`npm ci --omit=dev` 后生产树无 `@getpaseo/*`，`paseo plugin add <dir>` 结果为 `status: running`、日志 `[paseo] Plugin ready`、`im.list` 返回 12 渠道、`im.choices` 触发运行中宿主 client 握手并返回 agents/workspaces/providers；主 daemon（0.19.1，目录安装）同样 `running` 且 `im.choices` 正常；`npm run typecheck && npm test`（464 用例）全绿。已提交 registry 重审：`getpaseo/plugins#4495`，tag `v0.1.5`（commit `591747d`）。
 7. OVERVIEW 补充无去向时的 fallback：消息走 bots+ 在 `plugin-data/bots-contract/paseo-im-targets.json` 列出的 agent（registry 审核建议，下次发版带上）。
+
+## 6. 日本語化の状況（Tsu-O fork 固有）
+
+- 2026-12 時点で全 12 チャンネルのアダプタユーザー向け文字列（エラー・警告・ペアリング・進行表示）とテストアサーションを日本語化済み。issue #681 対応。
+- 日中混在文字列（部分適用の残存）を検出・修正する運用がある: 簡体字固有文字（们发说输证败务络预额话等）で `server/channels/` の文字列リテラルをスキャンする。コメント内の中国語は未翻訳だが動作に影響なし。
+- テスト修正時の注意: gotchas §11（文字列依存ポーリングのハング）。

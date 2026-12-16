@@ -248,7 +248,7 @@ describe("matrix definition.configure", () => {
   it("缺少令牌与パスワード时报用户可读错误", () => {
     assert.throws(
       () => definition.configure({ homeserver: "https://matrix.example.org", userId: "@bot:example.org" }),
-      (error: unknown) => error instanceof Error && error.message.includes("至少填写一项"),
+      (error: unknown) => error instanceof Error && error.message.includes("少なくとも一方"),
     );
   });
 
@@ -394,7 +394,7 @@ describe("matrix 启动与首次同步", () => {
     assert.equal(reopened.deps.restCalls("GET", "/account/whoami").length, 2, "重登后需再次 whoami 验证");
     const state = JSON.parse(await readFile(join(reopened.dataDir, "matrix-state.json"), "utf8")) as { session?: { accessToken?: string } };
     assert.equal(state.session?.accessToken, "syt_new", "新会话已持久化");
-    assert.ok(reopened.logs.some((line) => line.includes("重新登录")));
+    assert.ok(reopened.logs.some((line) => line.includes("再ログイン")));
   });
 
   it("token モード whoami 永久失败不触发重登", async () => {
@@ -534,7 +534,7 @@ describe("matrix 入站 normalize", () => {
     assert.equal(dupCount, 1, "重复事件应被去重");
   });
 
-  it("媒体消息下载进 mediaDir 并映射 kind/mime/name", async () => {
+  it("メディアメッセージ下载进 mediaDir 并映射 kind/mime/name", async () => {
     const harness = await readyHarness();
     harness.deps.handle((call) => {
       if (!call.path.startsWith("/sync")) return { next_batch: "sN" };
@@ -568,7 +568,7 @@ describe("matrix 入站 normalize", () => {
     assert.equal(file.media?.[0]!.kind, "file");
     const download = harness.deps.calls.find((call) => call.method === "MEDIA_DOWNLOAD")!;
     assert.equal(download.path, "mxc://example.org/abc123");
-    assert.equal(download.body, 30 * 1024 * 1024, "图片下载上限受 imageMaxDownloadMb 约束");
+    assert.equal(download.body, 30 * 1024 * 1024, "画像下载上限受 imageMaxDownloadMb 约束");
   });
 
   it("邀请自动加入并标记 dm", async () => {
@@ -751,7 +751,7 @@ describe("matrix 发送", () => {
     assert.equal((finalEdit.body as Record<string, unknown>).body, "* 最终结果");
   });
 
-  it("sendTyping 立即发送并在发送消息后停止", async () => {
+  it("sendTyping 立即发送并在メッセージを送信后停止", async () => {
     const harness = await readyHarness();
     harness.deps.handle((call) => (call.path.startsWith("/sync") ? { next_batch: "sN" } : {}));
     const typingPath = "/rooms/!room%3Aexample.org/typing/%40bot%3Aexample.org";
@@ -855,7 +855,7 @@ describe("matrix 同步错误与重连", () => {
     assert.match(harness.errors[0]!.message, /アクセストークンが失効/);
     const syncCalls = syncCount(harness);
     await waitFor(() => syncCount(harness) > syncCalls, 400).then(
-      () => assert.fail("循环应已停止"),
+      () => assert.fail("循环应停止しました"),
       () => {},
     );
   });

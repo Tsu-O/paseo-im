@@ -291,17 +291,17 @@ test("configure 校验必填字段并拆分机密、派生 callbackSecret", () =
     () => definition.configure({ ...fields, callbackBaseUrl: "not-a-url" }),
     (error: unknown) => {
       assert.ok(error instanceof UserFacingError);
-      assert.match(error.message, /回调基址/);
+      assert.match(error.message, /コールバック base URL/);
       return true;
     },
   );
 });
 
-test("start 校验凭据：缺回调基址、缺 Secret、坏 EncodingAESKey 均报 UserFacingError", async (t) => {
+test("start 校验凭据：缺コールバック base URL、缺 Secret、坏 EncodingAESKey 均报 UserFacingError", async (t) => {
   const cases: { secrets?: Record<string, string>; overrides?: Partial<WecomAppConnection>; match: RegExp }[] = [
-    { overrides: { callbackBaseUrl: undefined }, match: /公网可达的回调基址/ },
-    { secrets: { token: TOKEN, encodingAESKey: AES_KEY }, match: /缺少アプリ Secret/ },
-    { secrets: { secret: "s", token: TOKEN, encodingAESKey: "bad" }, match: /EncodingAESKey 不合法/ },
+    { overrides: { callbackBaseUrl: undefined }, match: /公開到達可能なコールバック/ },
+    { secrets: { token: TOKEN, encodingAESKey: AES_KEY }, match: /アプリ Secret がありません/ },
+    { secrets: { secret: "s", token: TOKEN, encodingAESKey: "bad" }, match: /EncodingAESKey が不正/ },
   ];
   for (const testCase of cases) {
     const harness = await makeHarness(t, { overrides: testCase.overrides, secrets: testCase.secrets });
@@ -472,7 +472,7 @@ test("XML 信封入站：解密、解析 XML 明文并回 XML 加密应答", asy
   assert.equal(upstream.state.sends.length, 0);
 });
 
-test("图片消息：pic_url 下载进 mediaDir，media_id 走鉴权下载", async (t) => {
+test("画像消息：pic_url 下载进 mediaDir，media_id 走鉴权下载", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
@@ -712,7 +712,7 @@ test("启动健康检查：瞬时失败退避重试后恢复；testConnection �
   const originalLog = harness.ctx.log;
   harness.ctx.log = (level, message) => {
     originalLog(level, message);
-    if (message.includes("凭据校验通過")) recovered.resolve();
+    if (message.includes("検証に成功")) recovered.resolve();
   };
   await harness.adapter.start();
   const failing = await harness.adapter.testConnection!();
@@ -750,7 +750,7 @@ test("多接続共享同一回调监听；stop 后路由移除", async (t) => {
   assert.equal(alive.status, 400); // A's route survives B's stop
 });
 
-test("图片下载挂死：タイムアウト后降级为无图文本，不静默丟消息", async (t) => {
+test("画像下载挂死：タイムアウト后降级为无图文本，不静默丟消息", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, {
@@ -773,9 +773,9 @@ test("图片下载挂死：タイムアウト后降级为无图文本，不静�
     },
   });
   const message = await harness.nextMessage();
-  assert.equal(message.text, "[图片]", "タイムアウト降级为无图占位文本");
+  assert.equal(message.text, "[画像]", "タイムアウト降级为无图占位文本");
   assert.equal(message.media, undefined);
-  assert.ok(harness.logs.some(([level, m]) => level === "warn" && m.includes("图片下载失败")));
+  assert.ok(harness.logs.some(([level, m]) => level === "warn" && m.includes("ダウンロードに失敗")));
   const response = await pending;
   assert.equal(response.status, 200);
   await response.text();
@@ -787,7 +787,7 @@ test("回调监听日志脱敏：callbackSecret 段不进日志", async (t) => {
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
   await harness.adapter.start();
   const joined = harness.logs.map(([level, message]) => message).join("\n");
-  assert.ok(joined.includes("WeCom アプリ回调已监听"));
+  assert.ok(joined.includes("コールバックをリッスン中"));
   assert.ok(joined.includes("/****"), "路由密钥段应打码");
   assert.ok(!joined.includes(CALLBACK_SECRET), "日志不得包含完整 callbackSecret");
 });
@@ -811,7 +811,7 @@ test("api：200 + 非 JSON 响应按 bad-response 抛错", async (t) => {
   });
   await assert.rejects(
     api.sendText({ userId: "zhangsan", content: "hi" }),
-    (error: unknown) => error instanceof WecomAppApiError && error.code === "bad-response" && /无法解析/.test(error.message),
+    (error: unknown) => error instanceof WecomAppApiError && error.code === "bad-response" && /解析できない/.test(error.message),
   );
 });
 
@@ -840,7 +840,7 @@ test("回调监听冷端口并发 acquire 串行化：共享同一实例且无 E
   await releaseCallbackServer(port);
 });
 
-test("状態文件损坏：重置空状態并告警，入站消息照常处理", async (t) => {
+test("状態ファイル损坏：重置空状態并告警，入站消息照常处理", async (t) => {
   const upstream = await startUpstream();
   t.after(() => upstream.close());
   const harness = await makeHarness(t, { upstreamPort: upstream.port });
@@ -848,7 +848,7 @@ test("状態文件损坏：重置空状態并告警，入站消息照常处理",
   await writeFile(join(harness.dir, "data", "wecom-app-state.json"), "{{{not-json");
   await harness.adapter.start();
   assert.ok(
-    harness.logs.some(([level, m]) => level === "warn" && m.includes("状態文件损坏")),
+    harness.logs.some(([level, m]) => level === "warn" && m.includes("状態ファイルが破損")),
     `应告警状態损坏 logs=${JSON.stringify(harness.logs)}`,
   );
   // 去重与会话记录已重置：入站消息不被旧状態阻断。

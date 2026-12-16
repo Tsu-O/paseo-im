@@ -125,7 +125,7 @@ export function parseWeixinAesKey(item: RawRecord): Buffer {
   const directHex = nonEmptyString(item.aeskey);
   if (directHex) {
     if (!/^[0-9a-fA-F]{32}$/.test(directHex)) {
-      throw new WeixinApiError("invalid-image-key", "WeChat媒体的加密密钥无效。");
+      throw new WeixinApiError("invalid-image-key", "WeChat メディアの暗号キーが無効です。");
     }
     return Buffer.from(directHex, "hex");
   }
@@ -135,19 +135,19 @@ export function parseWeixinAesKey(item: RawRecord): Buffer {
   if (encoded?.length === 32 && /^[0-9a-fA-F]{32}$/.test(encoded.toString("ascii"))) {
     return Buffer.from(encoded.toString("ascii"), "hex");
   }
-  throw new WeixinApiError("invalid-image-key", "WeChat媒体的加密密钥无效。");
+  throw new WeixinApiError("invalid-image-key", "WeChat メディアの暗号キーが無効です。");
 }
 
 /** AES-128-ECB decrypt of a CDN media ciphertext (PKCS#7 padded). */
 export function decryptWeixinMedia(ciphertext: Buffer, key: Buffer): Buffer {
   if (key.length !== 16 || ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
-    throw new WeixinApiError("invalid-image-ciphertext", "WeChat媒体的加密数据无效。");
+    throw new WeixinApiError("invalid-image-ciphertext", "WeChat メディアの暗号データが無効です。");
   }
   try {
     const decipher = createDecipheriv("aes-128-ecb", key, null);
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   } catch (error) {
-    throw new WeixinApiError("image-decryption-failed", "WeChat媒体解密失败。", { cause: error });
+    throw new WeixinApiError("image-decryption-failed", "WeChat メディアの復号に失敗しました。", { cause: error });
   }
 }
 
@@ -164,11 +164,11 @@ export function normalizeWeixinBaseUrl(value: string): string {
   try {
     url = new URL(value);
   } catch {
-    throw new WeixinApiError("invalid-base-url", "WeChat服务返回了无效的接続地址。");
+    throw new WeixinApiError("invalid-base-url", "WeChat サービスが無効な接続アドレスを返しました。");
   }
   if (url.protocol !== "https:" || !isWeixinHost(url.hostname)
     || (url.port !== "" && url.port !== "443")) {
-    throw new WeixinApiError("untrusted-base-url", "WeChat服务返回了不受信任的接続地址。");
+    throw new WeixinApiError("untrusted-base-url", "WeChat サービスが信頼できない接続アドレスを返しました。");
   }
   url.username = "";
   url.password = "";
@@ -180,15 +180,15 @@ export function normalizeWeixinBaseUrl(value: string): string {
 
 export function normalizeWeixinQrUrl(value: unknown): string {
   const text = nonEmptyString(value);
-  if (!text) throw new WeixinApiError("invalid-qr", "WeChat服务没有返回扫码地址。");
+  if (!text) throw new WeixinApiError("invalid-qr", "WeChat サービスがスキャンアドレスを返しませんでした。");
   let url: URL;
   try {
     url = new URL(text);
   } catch {
-    throw new WeixinApiError("invalid-qr", "WeChat服务返回了无效的扫码地址。");
+    throw new WeixinApiError("invalid-qr", "WeChat サービスが無効なスキャンアドレスを返しました。");
   }
   if (url.protocol !== "https:" || !isWeixinHost(url.hostname)) {
-    throw new WeixinApiError("untrusted-qr", "WeChat服务返回了不受信任的扫码地址。");
+    throw new WeixinApiError("untrusted-qr", "WeChat サービスが信頼できないスキャンアドレスを返しました。");
   }
   return url.toString();
 }
@@ -208,16 +208,16 @@ export function weixinCdnDownloadUrl(media: RawRecord | null): URL {
     return new URL(`${WEIXIN_CDN_BASE_URL}/download?encrypted_query_param=${encodeURIComponent(query)}`);
   }
   const fullUrl = nonEmptyString(media?.full_url);
-  if (!fullUrl) throw new WeixinApiError("missing-image-url", "WeChat媒体没有可用的下载地址。");
+  if (!fullUrl) throw new WeixinApiError("missing-image-url", "WeChat メディアに利用可能なダウンロードアドレスがありません。");
   let url: URL;
   try {
     url = new URL(fullUrl);
   } catch {
-    throw new WeixinApiError("invalid-image-url", "WeChat媒体的下载地址无效。");
+    throw new WeixinApiError("invalid-image-url", "WeChat メディアのダウンロードアドレスが無効です。");
   }
   if (url.protocol !== "https:" || url.hostname !== WEIXIN_CDN_HOST
     || (url.port && url.port !== "443") || !url.pathname.startsWith("/c2c/")) {
-    throw new WeixinApiError("untrusted-image-url", "WeChat媒体的下载地址不受信任。");
+    throw new WeixinApiError("untrusted-image-url", "WeChat メディアのダウンロードアドレスが信頼できません。");
   }
   url.username = "";
   url.password = "";
@@ -304,13 +304,13 @@ export interface WeixinReplyReference {
 
 function weixinReplyPlaceholder(item: RawRecord | null): string | null {
   const type = num(item?.type);
-  if (type === 2 || asRecord(item?.image_item)) return "[图片]";
-  if (type === 3 || asRecord(item?.voice_item)) return "[语音]";
+  if (type === 2 || asRecord(item?.image_item)) return "[画像]";
+  if (type === 3 || asRecord(item?.voice_item)) return "[音声]";
   if (type === 4 || asRecord(item?.file_item)) {
     const name = nonEmptyString(asRecord(item?.file_item)?.file_name);
-    return name ? `[文件:${name}]` : "[文件]";
+    return name ? `[ファイル:${name}]` : "[ファイル]";
   }
-  if (type === 5 || asRecord(item?.video_item)) return "[视频]";
+  if (type === 5 || asRecord(item?.video_item)) return "[動画]";
   return null;
 }
 
@@ -340,12 +340,12 @@ function trustedCdnUploadUrl(value: string): URL {
   try {
     url = new URL(value);
   } catch {
-    throw new WeixinApiError("invalid-upload-url", "WeChat服务返回了无效的ファイルアップロード地址。");
+    throw new WeixinApiError("invalid-upload-url", "WeChat サービスが無効なファイルアップロードアドレスを返しました。");
   }
   if (url.protocol !== "https:" || url.hostname !== WEIXIN_CDN_HOST
     || (url.port && url.port !== "443") || url.pathname !== "/c2c/upload"
     || url.username || url.password) {
-    throw new WeixinApiError("untrusted-upload-url", "WeChat服务返回了不受信任的ファイルアップロード地址。");
+    throw new WeixinApiError("untrusted-upload-url", "WeChat サービスが信頼できないファイルアップロードアドレスを返しました。");
   }
   url.hash = "";
   return url;
@@ -357,7 +357,7 @@ export function weixinCdnUploadUrl(response: RawRecord, fileKey: string): URL {
   if (fullUrl) return trustedCdnUploadUrl(fullUrl);
   const uploadParam = nonEmptyString(response.upload_param);
   if (!uploadParam) {
-    throw new WeixinApiError("missing-upload-url", "WeChat服务没有返回ファイルアップロード地址。");
+    throw new WeixinApiError("missing-upload-url", "WeChat サービスがファイルアップロードアドレスを返しませんでした。");
   }
   const url = new URL(`${WEIXIN_CDN_BASE_URL}/upload`);
   url.searchParams.set("encrypted_query_param", uploadParam);
@@ -433,7 +433,7 @@ export async function uploadWeixinCdn(
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => idleController.abort(new WeixinApiError(
         "upload-timeout",
-        "WeChatファイルアップロード长时间没有进展，已タイムアウト。",
+        "WeChat ファイルアップロードが長時間進展せず、タイムアウトしました。",
       )), UPLOAD_IDLE_TIMEOUT_MS);
     };
     const body = encryptUploadStream(bytes, key, uploadSignal, onProgress);
@@ -456,20 +456,20 @@ export async function uploadWeixinCdn(
       if (response.status >= 400 && response.status < 500) {
         throw new WeixinApiError(
           "upload-rejected",
-          `WeChatファイルアップロード被拒否（HTTP ${response.status}）。`,
+          `WeChat ファイルのアップロードが拒否されました（HTTP ${response.status}）。`,
           { status: response.status },
         );
       }
       if (response.status !== 200) {
         throw new WeixinApiError(
           "upload-failed",
-          `WeChatファイルアップロード失败（HTTP ${response.status}）。`,
+          `WeChat ファイルのアップロードに失敗しました（HTTP ${response.status}）。`,
           { status: response.status },
         );
       }
       const downloadParam = nonEmptyString(response.headers.get("x-encrypted-param"));
       if (!downloadParam) {
-        throw new WeixinApiError("invalid-upload-response", "WeChatファイルアップロード响应缺少下载参数。");
+        throw new WeixinApiError("invalid-upload-response", "WeChat ファイルアップロードの応答にダウンロードパラメータがありません。");
       }
       return downloadParam;
     } catch (error) {
@@ -491,7 +491,7 @@ export async function uploadWeixinCdn(
     }
   }
   if (lastError instanceof WeixinApiError) throw lastError;
-  throw new WeixinApiError("upload-failed", "WeChatファイルアップロード失败。", { cause: lastError });
+  throw new WeixinApiError("upload-failed", "WeChat ファイルのアップロードに失敗しました。", { cause: lastError });
 }
 
 /** Download CDN media ciphertext (image/file), rejecting untrusted hosts. */
@@ -513,13 +513,13 @@ export async function downloadCdnMedia(
     }
     throw new WeixinApiError(
       "file-download-failed",
-      `WeChat媒体下载失败（HTTP ${response.status}）。`,
+      `WeChat メディアのダウンロードに失敗しました（HTTP ${response.status}）。`,
       { status: response.status },
     );
   }
   const buffer = Buffer.from(await response.arrayBuffer());
   if (Number.isFinite(opts.maxBytes) && buffer.length > opts.maxBytes) {
-    throw new WeixinApiError("file-too-large", "WeChat媒体文件超过大小限制。");
+    throw new WeixinApiError("file-too-large", "WeChat メディアファイルがサイズ制限を超えています。");
   }
   return buffer;
 }
@@ -573,7 +573,7 @@ export function createHttp(options: {
     const baseUrl = normalizeWeixinBaseUrl(options.getBaseUrl());
     const url = new URL(path, baseUrl);
     if (!isWeixinHost(url.hostname)) {
-      throw new WeixinApiError("untrusted-endpoint", "拒否访问不受信任的WeChat服务地址。");
+      throw new WeixinApiError("untrusted-endpoint", "信頼できない WeChat サービスアドレスへのアクセスを拒否しました。");
     }
     if (init.signal?.aborted) throw abortError(init.signal);
     const callerSignal = init.signal;
@@ -607,20 +607,20 @@ export function createHttp(options: {
         }
         throw new WeixinApiError(
           "http-error",
-          `WeChat服务请求失败（HTTP ${response.status}）。`,
+          `WeChat サービスへのリクエストに失敗しました（HTTP ${response.status}）。`,
           { status: response.status },
         );
       }
       try {
         return (await response.json()) as RawRecord;
       } catch (error) {
-        throw new WeixinApiError("invalid-response", "WeChat服务返回了无法解析的响应。", { cause: error });
+        throw new WeixinApiError("invalid-response", "WeChat サービスが解析できない応答を返しました。", { cause: error });
       }
     } catch (error) {
       if (callerSignal?.aborted) throw abortError(callerSignal);
-      if (timedOut) throw new WeixinApiError("timeout", "WeChat服务请求タイムアウト。", { cause: error });
+      if (timedOut) throw new WeixinApiError("timeout", "WeChat サービスへのリクエストがタイムアウトしました。", { cause: error });
       if (error instanceof WeixinApiError) throw error;
-      throw new WeixinApiError("network-error", "暂时无法访问WeChat服务。", { cause: error });
+      throw new WeixinApiError("network-error", "WeChat サービスに一時的にアクセスできません。", { cause: error });
     } finally {
       if (timer) clearTimeout(timer);
       callerSignal?.removeEventListener("abort", onAbort);
@@ -645,17 +645,17 @@ export async function beginLogin(
   );
   const providerCode = rejectedProviderResponse(response, ["errcode", "ret"]);
   if (providerCode) {
-    throw new WeixinApiError("qr-request-rejected", "WeChat服务拒否了二维码申请。", { providerCode });
+    throw new WeixinApiError("qr-request-rejected", "WeChat サービスが QR コード申請を拒否しました。", { providerCode });
   }
   const qrcode = nonEmptyString(response.qrcode);
-  if (!qrcode) throw new WeixinApiError("invalid-qr", "WeChat服务没有返回二维码令牌。");
+  if (!qrcode) throw new WeixinApiError("invalid-qr", "WeChat サービスが QR コードトークンを返しませんでした。");
   const qrUrl = normalizeWeixinQrUrl(response.qrcode_img_content);
   return { qrcode, qrUrl };
 }
 
 function validateLoginResponse(value: RawRecord): RawRecord {
   if (typeof value.status !== "string" || !LOGIN_STATUSES[value.status]) {
-    throw new WeixinApiError("invalid-login-status", "WeChat服务返回了无法识别的扫码状態。");
+    throw new WeixinApiError("invalid-login-status", "WeChat サービスが認識できないスキャン状態を返しました。");
   }
   return value;
 }
@@ -695,14 +695,14 @@ export function toSendError(error: unknown): Error {
     return new WeixinSendError(error.message, error.code, error.providerCode, { cause: error });
   }
   if (error instanceof UserFacingError) return error;
-  return new WeixinSendError("WeChat消息发送失败，请稍后重试。", "send-failed");
+  return new WeixinSendError("WeChat メッセージの送信に失敗しました。後で再試行してください。", "send-failed");
 }
 
 /** Connection start/login errors shown to users carry an actionable message. */
 export function toUserFacingError(error: unknown): Error {
   if (error instanceof UserFacingError) return error;
   if (error instanceof WeixinApiError) return new UserFacingError(error.message);
-  return new UserFacingError("WeChat服务暂时不可用，请稍后重试。");
+  return new UserFacingError("WeChat サービスは一時的に利用できません。後で再試行してください。");
 }
 
 /** Transient failures eligible for connection-level retry. */

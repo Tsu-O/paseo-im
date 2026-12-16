@@ -105,7 +105,7 @@ export async function normalizeEvent(
   const mentioned = event.type === "app_mention";
   if (!direct && !mentioned) return null; // channel/group 内非 mention 忽略
 
-  // 机器人自身消息、其他应用（工作流）消息、file_share 之外的子类型均为噪音
+  // bot 自身のメッセージ、其他应用（工作流）消息、file_share 之外的子类型均为噪音
   if (event.bot_id || event.app_id) return null;
   if (user === deps.botUserId) return null;
   if (event.subtype !== undefined && event.subtype !== "file_share") return null;

@@ -23,7 +23,7 @@ import type { NormalizedMessage } from "../../shared/model.ts";
 import { imSettings, type ImSettings } from "../../shared/settings.ts";
 import { baileys } from "../../server/channels/whatsapp/baileys.ts";
 
-// normalize 直调用例依赖 Baileys 模块（LID 匹配/消息内容展开），文件级装载一次。
+// normalize 直调用例依赖 Baileys 模块（LID 匹配/消息内容展开），ファイル级装载一次。
 before(async () => {
   await baileys();
 });
@@ -382,7 +382,7 @@ test("normalize：回复 bot 消息仅在 ring 命中时触发", () => {
   assert.equal(strangerQuoted.base.trigger.replyToBot, false);
 });
 
-test("normalize：图片/文档待下载媒体，噪音消息返回 null", () => {
+test("normalize：画像/文档待下载媒体，噪音消息返回 null", () => {
   const options: NormalizeOptions = {
     connectionId: "conn-1",
     accountJids: [PN_JID, LID_JID],
@@ -548,7 +548,7 @@ test("ingest：媒体下载落盘 mediaDir，协议外媒体按噪音跳过", as
   await adapter.stop();
 });
 
-test("ingest：图片超过 settings 上限时降级为纯文本并告警", async () => {
+test("ingest：画像超过 settings 上限时降级为纯文本并告警", async () => {
   const settings = imSettings.schema.parse({ imageMaxDownloadMb: 1 });
   const harness = makeHarness({ settings });
   harness.deps = { ...harness.deps, download: async () => Buffer.alloc(2 * 1024 * 1024, 1) };
@@ -635,7 +635,7 @@ test("editMessage：使用原消息 key 发送 edit 信封", async () => {
   await adapter.stop();
 });
 
-test("sendMedia：图片与文档各按渠道信封发送", async () => {
+test("sendMedia：画像与文档各按渠道信封发送", async () => {
   const harness = makeHarness();
   const adapter = await startAdapter(harness);
   const imagePath = join(harness.root, "out.png");
@@ -826,7 +826,7 @@ test("start：spawnSocket 装载凭据后立即收敛认证目录权限", async 
   const dirMode = await stat(authDir);
   assert.equal(dirMode.mode & 0o777, 0o700, "目录应收敛为 0700");
   const fileMode = await stat(join(authDir, "creds.json"));
-  assert.equal(fileMode.mode & 0o777, 0o600, "凭据文件应收敛为 0600");
+  assert.equal(fileMode.mode & 0o777, 0o600, "凭据ファイル应收敛为 0600");
   await adapter.stop();
 });
 

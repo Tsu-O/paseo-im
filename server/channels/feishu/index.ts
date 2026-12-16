@@ -47,7 +47,7 @@ export type FeishuConnection = Extract<Connection, { channel: "feishu" }>;
 const MAX_CHUNK_CHARS = 4_000;
 /** cardkit 卡片实体上限 18 000 字节；留出安全余量给包裹结构。 */
 const CARD_MAX_BYTES = 17_000;
-/** 媒体上传（图片/文件）单文件上限。 */
+/** メディアをアップロード（画像/ファイル）单ファイル上限。 */
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 /** 瞬时故障重连退避，直到 ctx.signal abort。 */
 const RECONNECT_DELAYS_MS = [1_000, 3_000, 5_000, 10_000, 30_000] as const;
@@ -306,13 +306,13 @@ function feishuError(operation: string, error: unknown): UserFacingError {
   if (error instanceof UserFacingError) return error;
   const message = descriptionOf(error);
   const code = extractProviderCode(error);
-  const codeNote = code !== null ? `（错误码 ${code}）` : "";
+  const codeNote = code !== null ? `（エラーコード ${code}）` : "";
   if (isPermissionFailure(code, message)) {
     return new UserFacingError(
-      `Feishu${operation}失败${codeNote}：${message}。请在Feishu开放平台为应用开通所需权限（如 im:message、im:resource、cardkit 卡片读写），并重新发布应用版本。`,
+      `Feishu${operation}に失敗しました${codeNote}：${message}。Feishu オープンプラットフォームでアプリに必要な権限（im:message、im:resource、cardkit カード読み書き等）を付与し、アプリバージョンを再公開してください。`,
     );
   }
-  return new UserFacingError(`Feishu${operation}失败${codeNote}：${message}`);
+  return new UserFacingError(`Feishu${operation}に失敗しました${codeNote}：${message}`);
 }
 
 /** 校验业务码并返回 data；code != 0 视为失败。 */
@@ -470,7 +470,7 @@ function emojiTypeOf(emoji: string): string {
   const mapped = EMOJI_TYPES[emoji] ?? EMOJI_TYPES[emoji.trim()];
   if (mapped) return mapped;
   if (/^[A-Z][A-Z0-9_]*$/.test(emoji.trim())) return emoji.trim();
-  throw new UserFacingError(`不支持的表情回复：${emoji.trim() || "(空)"}。`);
+  throw new UserFacingError(`サポートされていない絵文字リアクション：${emoji.trim() || "(空)"}。`);
 }
 
 function pushCapped(list: string[], value: string, cap: number): void {
@@ -491,7 +491,7 @@ function progressCard(markdown: string): Record<string, unknown> {
 async function readBounded(stream: Readable, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
-  const onAbort = () => stream.destroy(new Error("下载中止されました"));
+  const onAbort = () => stream.destroy(new Error("ダウンロードが中止されました"));
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
     for await (const chunk of stream) {
@@ -500,7 +500,7 @@ async function readBounded(stream: Readable, maxBytes: number, signal?: AbortSig
       if (size > maxBytes) {
         stream.destroy();
         throw new UserFacingError(
-          `Feishu媒体超过 ${Math.round(maxBytes / 1024 / 1024)}MB 下载上限，已跳过。`,
+          `Feishu メディアがダウンロード上限 ${Math.round(maxBytes / 1024 / 1024)}MB を超えています。スキップしました。`,
         );
       }
       chunks.push(data);
@@ -552,8 +552,8 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   async start(): Promise<void> {
-    if (this.#started) throw new UserFacingError("Feishu适配器已启动。");
-    if (this.#stopped) throw new UserFacingError("Feishu适配器已停止，请重新保存接続以重建适配器。");
+    if (this.#started) throw new UserFacingError("Feishu アダプタが起動しました。");
+    if (this.#stopped) throw new UserFacingError("Feishu アダプタは停止しています。接続を再保存してアダプタを再構築してください。");
     if (!this.#deps.createClient || !this.#deps.createWSClient || !this.#deps.createDispatcher) {
       // デフォルト依赖垫底，注入项（含显式 undefined 的槽位）必须最后展开以胜出。
       this.#deps = { ...(await defaultDeps()), ...this.#deps };
@@ -561,22 +561,22 @@ export class FeishuAdapter implements ChannelAdapter {
     const appId = nonEmpty(this.#ctx.config.appId);
     const appSecret = nonEmpty(this.#ctx.secrets.appSecret);
     if (!appId || !appSecret) {
-      throw new UserFacingError("请在接続设置中填写Feishu应用的 App ID，并在密钥中填写 App Secret。");
+      throw new UserFacingError("接続設定に Feishu アプリの App ID を入力し、シークレットに App Secret を入力してください。");
     }
     this.#credentials = { appId, appSecret, domain: this.#ctx.config.domain ?? "feishu" };
     this.#client = (this.#deps.client ?? this.#deps.createClient?.(this.#credentials)) ?? null;
-    if (!this.#client) throw new UserFacingError("Feishu客户端创建失败，请检查适配器依赖配置。");
+    if (!this.#client) throw new UserFacingError("Feishu クライアントの作成に失敗しました。アダプタの依存設定を確認してください。");
 
     await this.#loadState();
     // 启动即校验凭据并缓存机器人 open_id（@ 判定与退群依赖它）。
     const bot = await this.#fetchBotInfo(this.#client);
     this.#botOpenId = bot.openId;
     if (!bot.openId) {
-      this.#ctx.log("warn", "Feishu机器人信息未返回 open_id，群内 @提及 触发判定将不可用。");
+      this.#ctx.log("warn", "Feishu bot 情報が open_id を返しませんでした。グループ内 @メンション のトリガー判定が利用できなくなります。");
     }
 
     this.#dispatcher = (this.#deps.dispatcher ?? this.#deps.createDispatcher?.()) ?? null;
-    if (!this.#dispatcher) throw new UserFacingError("Feishu事件分发器创建失败，请检查适配器依赖配置。");
+    if (!this.#dispatcher) throw new UserFacingError("Feishu イベントディスパッチャの作成に失敗しました。アダプタの依存設定を確認してください。");
     this.#dispatcher.register({
       "im.message.receive_v1": (event) => this.#handleEvent(event),
     });
@@ -618,7 +618,7 @@ export class FeishuAdapter implements ChannelAdapter {
               },
             })
             .catch((error: unknown) => {
-              throw feishuError("回复消息", error);
+              throw feishuError("メッセージに返信", error);
             })
         : await client.im.v1.message
             .create({
@@ -626,9 +626,9 @@ export class FeishuAdapter implements ChannelAdapter {
               data: { receive_id: outbound.chatId, msg_type: "text", content },
             })
             .catch((error: unknown) => {
-              throw feishuError("发送消息", error);
+              throw feishuError("メッセージを送信", error);
             });
-      const id = unwrap(outbound.replyToId ? "回复消息" : "发送消息", receipt).data?.message_id;
+      const id = unwrap(outbound.replyToId ? "メッセージに返信" : "メッセージを送信", receipt).data?.message_id;
       if (id) {
         messageId = id;
         this.#rememberOwn(id);
@@ -639,15 +639,15 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   async sendMedia(outbound: OutboundMedia): Promise<SendResult> {
-    const label = outbound.kind === "image" ? "图片" : "文件";
+    const label = outbound.kind === "image" ? "画像" : "ファイル";
     const bytes = await readFile(outbound.path).catch((error: NodeJS.ErrnoException) => {
-      throw new UserFacingError(`无法读取待发送的${label} ${outbound.path}：${error.message}`);
+      throw new UserFacingError(`送信予定の${label} ${outbound.path} を読み取れません：${error.message}`);
     });
     if (bytes.length === 0) {
-      throw new UserFacingError(`无法发送空的${label}，Feishu拒否空媒体。`);
+      throw new UserFacingError(`空の${label}は送信できません。Feishu は空のメディアを拒否します。`);
     }
     if (bytes.length > MAX_UPLOAD_BYTES) {
-      throw new UserFacingError(`待发送的${label}超过Feishu 30MB 媒体上限，未发送。`);
+      throw new UserFacingError(`送信予定の${label}が Feishu の 30MB メディア上限を超えています。送信しませんでした。`);
     }
     const client = this.#requireClient();
     let msgType: string;
@@ -656,10 +656,10 @@ export class FeishuAdapter implements ChannelAdapter {
       const uploaded = await client.im.v1.image
         .create({ data: { image_type: "message", image: bytes } })
         .catch((error: unknown) => {
-          throw feishuError("上传图片", error);
+          throw feishuError("画像をアップロード", error);
         });
       const key = nonEmpty(uploaded?.image_key);
-      if (!key) throw new UserFacingError("Feishu图片上传未返回 image_key，发送已取消。");
+      if (!key) throw new UserFacingError("Feishu 画像アップロードが image_key を返しませんでした。送信をキャンセルしました。");
       msgType = "image";
       content = JSON.stringify({ image_key: key });
     } else {
@@ -667,10 +667,10 @@ export class FeishuAdapter implements ChannelAdapter {
       const uploaded = await client.im.v1.file
         .create({ data: { file_type: "stream", file_name: name, file: bytes } })
         .catch((error: unknown) => {
-          throw feishuError("上传文件", error);
+          throw feishuError("ファイルをアップロード", error);
         });
       const key = nonEmpty(uploaded?.file_key);
-      if (!key) throw new UserFacingError("Feishuファイルアップロード未返回 file_key，发送已取消。");
+      if (!key) throw new UserFacingError("Feishu ファイルアップロードが file_key を返しませんでした。送信をキャンセルしました。");
       msgType = "file";
       content = JSON.stringify({ file_key: key });
     }
@@ -693,13 +693,13 @@ export class FeishuAdapter implements ChannelAdapter {
     if (client) {
       try {
         const created = unwrap(
-          "创建进度卡片",
+          "進行カードを作成",
           await client.cardkit.v1.card.create({
             data: { type: "card_json", data: JSON.stringify(progressCard(PROGRESS_PLACEHOLDER)) },
           }),
         );
         cardId = nonEmpty(created.data?.card_id);
-        if (!cardId) throw new UserFacingError("Feishu进度卡片创建未返回 card_id。");
+        if (!cardId) throw new UserFacingError("Feishu 進行カードの作成が card_id を返しませんでした。");
         messageId = await this.#deliver(
           chatId,
           threadId,
@@ -710,7 +710,7 @@ export class FeishuAdapter implements ChannelAdapter {
       } catch (error) {
         cardId = null;
         messageId = undefined;
-        this.#ctx.log("warn", `Feishu进度卡片创建失败，将直接发送最终回复：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `Feishu 進行カードの作成に失敗しました。最終応答を直接送信します：${descriptionOf(error)}`);
       }
     }
     if (this.#streams.size >= STREAMS_CAP) {
@@ -737,14 +737,14 @@ export class FeishuAdapter implements ChannelAdapter {
 
   async streamFinish(streamId: string, text: string): Promise<{ messageId?: string }> {
     const record = this.#streams.get(streamId);
-    if (!record) throw new Error(`Feishu流式回复记录不存在：${streamId}`);
+    if (!record) throw new Error(`Feishu ストリーミング応答レコードが存在しません：${streamId}`);
     this.#streams.delete(streamId);
     record.finished = true;
     const content = text.trim();
     if (record.cardId && !record.broken) {
       if (Buffer.byteLength(content, "utf8") > CARD_MAX_BYTES) {
         // 卡片放不下：卡片提示，完整内容分条发送，避免丢内容。
-        await this.#updateProgressCard(record, "回复内容较长，以下分条发送：");
+        await this.#updateProgressCard(record, "応答内容が長いため、分割して送信します：");
         const sent = await this.sendText({
           chatId: record.chatId,
           threadId: record.threadId,
@@ -763,14 +763,14 @@ export class FeishuAdapter implements ChannelAdapter {
   async addReaction(messageId: string, _chatId: string, emoji: string): Promise<void> {
     const client = this.#requireClient();
     unwrap(
-      "添加表情回复",
+      "絵文字リアクションを追加",
       await client.im.v1.messageReaction
         .create({
           path: { message_id: messageId },
           data: { reaction_type: { emoji_type: emojiTypeOf(emoji) } },
         })
         .catch((error: unknown) => {
-          throw feishuError("添加表情回复", error);
+          throw feishuError("絵文字リアクションを追加", error);
         }),
     );
   }
@@ -778,9 +778,9 @@ export class FeishuAdapter implements ChannelAdapter {
   async leaveChat(chatId: string): Promise<void> {
     const client = this.#requireClient();
     const botOpenId = this.#botOpenId;
-    if (!botOpenId) throw new UserFacingError("Feishu机器人 open_id 不明，无法退出群聊。");
+    if (!botOpenId) throw new UserFacingError("Feishu bot の open_id が不明なため、グループチャットから退出できません。");
     unwrap(
-      "退出群聊",
+      "グループチャットから退出",
       await client.im.v1.chatMembers
         .delete({
           path: { chat_id: chatId },
@@ -788,7 +788,7 @@ export class FeishuAdapter implements ChannelAdapter {
           params: { member_id_type: "app_id" },
         })
         .catch((error: unknown) => {
-          throw feishuError("退出群聊", error);
+          throw feishuError("グループチャットから退出", error);
         }),
     );
   }
@@ -801,15 +801,15 @@ export class FeishuAdapter implements ChannelAdapter {
       domain: this.#ctx.config.domain ?? "feishu",
     };
     if (!credentials.appId || !credentials.appSecret) {
-      return { ok: false, detail: "请先填写 App ID 与 App Secret。" };
+      return { ok: false, detail: "先に App ID と App Secret を入力してください。" };
     }
     const client = this.#client ?? this.#deps.createClient?.(credentials);
-    if (!client) return { ok: false, detail: "Feishu客户端不可用，请检查适配器依赖配置。" };
+    if (!client) return { ok: false, detail: "Feishu クライアントが利用できません。アダプタの依存設定を確認してください。" };
     try {
       const bot = await this.#fetchBotInfo(client);
-      const name = bot.name ?? "不明应用";
-      if (!bot.openId) return { ok: true, detail: `凭据有效：${name}（未返回 open_id）。` };
-      return { ok: true, detail: `凭据有效：${name}（${bot.openId}）。` };
+      const name = bot.name ?? "不明なアプリ";
+      if (!bot.openId) return { ok: true, detail: `認証情報は有効です：${name}（open_id は返されませんでした）。` };
+      return { ok: true, detail: `認証情報は有効です：${name}（${bot.openId}）。` };
     } catch (error) {
       return { ok: false, detail: userMessage(error) };
     }
@@ -820,7 +820,7 @@ export class FeishuAdapter implements ChannelAdapter {
     const client = this.#client;
     if (!client) return false;
     try {
-      const response = unwrap("查询群信息", await client.im.v1.chat.get({ path: { chat_id: chatId } }));
+      const response = unwrap("グループ情報を照会", await client.im.v1.chat.get({ path: { chat_id: chatId } }));
       const data = response.data ?? {};
       return data.owner_id === senderId || (data.user_manager_id_list ?? []).includes(senderId);
     } catch {
@@ -840,7 +840,7 @@ export class FeishuAdapter implements ChannelAdapter {
   }
 
   #requireClient(): LarkClientLike {
-    if (!this.#client) throw new UserFacingError("Feishu适配器尚未启动。");
+    if (!this.#client) throw new UserFacingError("Feishu アダプタはまだ起動していません。");
     return this.#client;
   }
 
@@ -849,7 +849,7 @@ export class FeishuAdapter implements ChannelAdapter {
     try {
       body = await client.request({ method: "GET", url: "/open-apis/bot/v3/info" });
     } catch (error) {
-      throw new UserFacingError(`无法接続Feishu服务：${descriptionOf(error)}。请检查网络后重试。`);
+      throw new UserFacingError(`Feishu サービスに接続できません：${descriptionOf(error)}。ネットワークを確認して再試行してください。`);
     }
     const record = isRecord(body) ? body : {};
     const code = Number(record.code ?? 0);
@@ -857,11 +857,11 @@ export class FeishuAdapter implements ChannelAdapter {
       const message = nonEmpty(record.msg) ?? `code ${code}`;
       if (isPermissionFailure(code, message)) {
         throw new UserFacingError(
-          `Feishu凭据校验失败（错误码 ${code}）：${message}。请检查 App ID 与 App Secret 是否正确。`,
+          `Feishu 認証情報の検証に失敗しました（エラーコード ${code}）：${message}。App ID と App Secret が正しいか確認してください。`,
         );
       }
       throw new UserFacingError(
-        `Feishu凭据校验失败（错误码 ${code}）：${message}。请检查 App ID 与 App Secret 是否正确，并确认应用已启用机器人能力。`,
+        `Feishu 認証情報の検証に失敗しました（エラーコード ${code}）：${message}。App ID と App Secret が正しいか、およびアプリで bot 機能が有効か確認してください。`,
       );
     }
     const bot = isRecord(record.bot) ? record.bot : isRecord(record.data) ? record.data : {};
@@ -880,12 +880,12 @@ export class FeishuAdapter implements ChannelAdapter {
           this.#reconnectIndex = 0;
         },
       });
-    if (!ws) throw new UserFacingError("Feishu WebSocket 客户端创建失败，请检查适配器依赖配置。");
+    if (!ws) throw new UserFacingError("Feishu WebSocket クライアントの作成に失敗しました。アダプタの依存設定を確認してください。");
     this.#ws = ws;
     try {
       await ws.start({ eventDispatcher: this.#dispatcher });
     } catch (error) {
-      throw feishuError("建立长接続", error);
+      throw feishuError("長期接続を確立", error);
     }
   }
 
@@ -901,7 +901,7 @@ export class FeishuAdapter implements ChannelAdapter {
     const delays = this.#deps.reconnectDelaysMs ?? RECONNECT_DELAYS_MS;
     const delay = delays[Math.min(this.#reconnectIndex, delays.length - 1)];
     this.#reconnectIndex += 1;
-    this.#ctx.log("warn", `Feishu长接続中断，${Math.round(delay / 1000)} 秒后重连。`);
+    this.#ctx.log("warn", `Feishu 長期接続が中断しました。${Math.round(delay / 1000)} 秒後に再接続します。`);
     this.#reconnectTimer = setTimeout(() => {
       this.#reconnectTimer = null;
       if (this.#stopped || this.#ctx.signal.aborted) return;
@@ -950,7 +950,7 @@ export class FeishuAdapter implements ChannelAdapter {
     const message = event?.message ?? null;
     const sender = event?.sender ?? null;
     if (!message || !sender) return;
-    // 机器人自身消息不 emit。
+    // bot 自身のメッセージ不 emit。
     if (sender.sender_type === "app") return;
     const chatType = message.chat_type;
     if (chatType !== "p2p" && chatType !== "group") return;
@@ -977,7 +977,7 @@ export class FeishuAdapter implements ChannelAdapter {
         const maxBytes = Math.max(1, settings.imageMaxDownloadMb) * 1024 * 1024;
         media = await this.#downloadMedia(messageId, targets.slice(0, Math.max(1, settings.imageMaxCount)), maxBytes);
       } catch (error) {
-        this.#ctx.log("warn", `Feishu媒体下载失败，本次消息仅保留文本：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `Feishu メディアのダウンロードに失敗しました。今回のメッセージはテキストのみ残します：${descriptionOf(error)}`);
       }
     }
 
@@ -986,7 +986,7 @@ export class FeishuAdapter implements ChannelAdapter {
       ? mentions.some((entry) => entry.id?.open_id === this.#botOpenId)
       : mentions.length > 0;
     const parentId = nonEmpty(message.parent_id);
-    // @命中即无需再查被回复消息；否则 own 集未命中时经 message.get 兜底判定。
+    // @命中即无需再查被メッセージに返信；否则 own 集未命中时经 message.get 兜底判定。
     const replyToBot =
       chatType === "group" && parentId !== null
         ? mention || (await this.#isReplyToBot(parentId))
@@ -1016,7 +1016,7 @@ export class FeishuAdapter implements ChannelAdapter {
     const client = this.#client;
     if (!client) return false;
     try {
-      const response = unwrap("查询被回复消息", await client.im.v1.message.get({ path: { message_id: parentId } }));
+      const response = unwrap("返信先メッセージを照会", await client.im.v1.message.get({ path: { message_id: parentId } }));
       const item = response.data?.items?.[0];
       return item?.sender?.sender_type === "app" || (!!this.#botOpenId && item?.sender?.id === this.#botOpenId);
     } catch {
@@ -1035,14 +1035,14 @@ export class FeishuAdapter implements ChannelAdapter {
           params: { type: target.type },
         });
         const buffer = await readBounded(resource.getReadableStream(), maxBytes, this.#ctx.signal);
-        if (buffer.length === 0) throw new Error("下载内容为空");
+        if (buffer.length === 0) throw new Error("ダウンロード内容が空です");
         const fallback = target.kind === "image" ? "image.jpg" : "file.bin";
         const name = sanitizeName(target.name ?? fallback, fallback);
         const path = join(this.#ctx.mediaDir, `${messageId}-${index + 1}-${name}`);
         await writeFile(path, buffer);
         media.push({ kind: target.kind, path, mime: guessMime(name, target.kind), name });
       } catch (error) {
-        this.#ctx.log("warn", `Feishu媒体下载失败，已跳过：${descriptionOf(error)}`);
+        this.#ctx.log("warn", `Feishu メディアのダウンロードに失敗しました。スキップしました：${descriptionOf(error)}`);
       }
     }
     return media;
@@ -1063,7 +1063,7 @@ export class FeishuAdapter implements ChannelAdapter {
             data: { msg_type: msgType, content, ...(threadId ? { reply_in_thread: true } : {}) },
           })
           .catch((error: unknown) => {
-            throw feishuError("回复消息", error);
+            throw feishuError("メッセージに返信", error);
           })
       : await client.im.v1.message
           .create({
@@ -1071,9 +1071,9 @@ export class FeishuAdapter implements ChannelAdapter {
             data: { receive_id: chatId, msg_type: msgType, content },
           })
           .catch((error: unknown) => {
-            throw feishuError("发送消息", error);
+            throw feishuError("メッセージを送信", error);
           });
-    const id = unwrap(replyToId ? "回复消息" : "发送消息", receipt).data?.message_id;
+    const id = unwrap(replyToId ? "メッセージに返信" : "メッセージを送信", receipt).data?.message_id;
     if (id) this.#rememberOwn(id);
     return id;
   }
@@ -1085,7 +1085,7 @@ export class FeishuAdapter implements ChannelAdapter {
     try {
       const client = this.#requireClient();
       unwrap(
-        "更新进度卡片",
+        "進行カードを更新",
         await client.cardkit.v1.card.update({
           path: { card_id: record.cardId },
           data: {
@@ -1097,7 +1097,7 @@ export class FeishuAdapter implements ChannelAdapter {
       return true;
     } catch (error) {
       record.broken = true;
-      this.#ctx.log("warn", `Feishu进度卡片更新失败，将在完成时直接发送：${descriptionOf(error)}`);
+      this.#ctx.log("warn", `Feishu 進行カードの更新に失敗しました。完了時に直接送信します：${descriptionOf(error)}`);
       return false;
     }
   }
@@ -1110,7 +1110,7 @@ export class FeishuAdapter implements ChannelAdapter {
     } catch (error) {
       this.#seen = [];
       this.#own = [];
-      this.#ctx.log("warn", `Feishu适配器状態文件损坏，已重置去重记录：${descriptionOf(error)}`);
+      this.#ctx.log("warn", `Feishu アダプタの状態ファイルが破損しています。重複排除記録をリセットしました：${descriptionOf(error)}`);
     }
   }
 
@@ -1140,7 +1140,7 @@ export const definition: ChannelDefinition<FeishuConnection> = {
     requireFields(CHANNEL_SPECS.feishu.fields, fields);
     const domain = (fields.domain ?? "").trim().toLowerCase() || "feishu";
     if (domain !== "feishu" && domain !== "lark") {
-      throw new UserFacingError("Feishuドメイン仅支持 feishu 或 lark。");
+      throw new UserFacingError("Feishu ドメインは feishu または lark のみ対応しています。");
     }
     const result = defaultConfigure("feishu", fields);
     result.config.domain = domain;

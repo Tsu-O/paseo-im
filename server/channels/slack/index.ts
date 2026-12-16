@@ -810,7 +810,7 @@ export const definition: ChannelDefinition<SlackConnection> = {
   configure: configureSlack,
 };
 
-/** 可注入依赖的工厂：defaultDeps 覆盖 REST/WebSocket/文件传输，テスト mock 之。 */
+/** 可注入依赖的工厂：defaultDeps 覆盖 REST/WebSocket/ファイル传输，テスト mock 之。 */
 export function createAdapter(
   ctx: AdapterContext<SlackConnection>,
   deps: SlackDeps = defaultDeps(ctx),

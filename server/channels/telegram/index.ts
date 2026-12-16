@@ -188,7 +188,7 @@ export interface NormalizeOptions {
   loadMedia?: (fileId: string, name: string) => Promise<string>;
 }
 
-/** Update → NormalizedMessage；机器人自身消息与无文本无媒体的噪音返回 null。 */
+/** Update → NormalizedMessage；bot 自身のメッセージ与无文本无媒体的噪音返回 null。 */
 export async function normalizeUpdate(
   update: unknown,
   options: NormalizeOptions,
@@ -209,7 +209,7 @@ async function normalizeMessage(message: Obj, options: NormalizeOptions): Promis
   const from = isRecord(message.from) ? message.from : undefined;
   const senderId = int(from?.id);
   if (senderId === undefined) return null;
-  if (options.botId && String(senderId) === options.botId) return null; // 机器人自身消息
+  if (options.botId && String(senderId) === options.botId) return null; // bot 自身のメッセージ
 
   const kind: "dm" | "group" = chatType === "private" ? "dm" : "group";
   const rawText = str(message.text) ?? str(message.caption) ?? "";
@@ -707,7 +707,7 @@ export class TelegramAdapter implements ChannelAdapter {
   }
 
   private async storeMedia(fileId: string, name: string): Promise<string> {
-    // getFile+文件两段 fetch 任一瞬时故障都有界重试；耗尽仍失败才沿 handleUpdate
+    // getFile+ファイル两段 fetch 任一瞬时故障都有界重试；耗尽仍失败才沿 handleUpdate
     // 上抛（轮询侧记录警告并推进游标，语义不变）。
     let bytes: Uint8Array;
     for (let attempt = 0; ; attempt += 1) {

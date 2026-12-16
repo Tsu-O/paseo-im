@@ -311,7 +311,7 @@ export class Manager {
       if (!existing || existing.channel !== channel) throw new UserFacingError("接続が存在しないかチャンネルが一致しません。");
       connection = existing;
       // ペアリング会话与运行中的适配器会为同一接続各起一条 socket，竞写同一 auth
-      // 目录（WhatsApp 凭据文件会被双写损坏）。重新ペアリング已启用的接続前先停用；
+      // 目录（WhatsApp 凭据ファイル会被双写损坏）。重新ペアリング已启用的接続前先停用；
       // ペアリング成功后 pairingPoll 会 activate 重新拉起。
       if (existing.enabled && this.active.has(existing.id)) {
         await this.deactivate(existing.id);

@@ -1,8 +1,8 @@
 /** bots-plus-outbox/v1 只读侧（paseo-im）：P2b 第一步通知条目读取 + watermark（已消费 seq）。
- * 契约单一事实源在 paseo-bots-plus/shared/bots-contract.ts；本文件为 paseo-im 侧的
- * zod 复刻（写入方是 bots+，本仓只读）。降级语义：文件缺失/坏 JSON/坏版本
+ * 契约单一事实源在 paseo-bots-plus/shared/bots-contract.ts；本ファイル为 paseo-im 侧的
+ * zod 复刻（写入方是 bots+，本仓只读）。降级语义：ファイル缺失/坏 JSON/坏版本
  * = 无新条目 + breadcrumb，不阻塞渠道核心环（与 bots-contract.ts 同口径）。
- * decisions 回写（bots-plus-outbox 第二步）未含在本文件。 */
+ * decisions 回写（bots-plus-outbox 第二步）未含在本ファイル。 */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -48,7 +48,7 @@ function watermarkPath(home: string): string {
   return join(botsContractDir(home), ".paseo-im-outbox-seq");
 }
 
-/** 已消费 watermark（持久化；缺文件/坏内容=0 从头重放——通知幂等靠文本，重放无害）。 */
+/** 已消费 watermark（持久化；缺ファイル/坏内容=0 从头重放——通知幂等靠文本，重放无害）。 */
 export async function readWatermark(home: string = process.env.PASEO_HOME || join(homedir(), ".paseo")): Promise<number> {
   try {
     const raw = await readFile(watermarkPath(home), "utf8");
@@ -65,7 +65,7 @@ export async function writeWatermark(seq: number, home: string = process.env.PAS
   await writeFile(file, String(seq), "utf8");
 }
 
-/** 读出 seq > lastSeq 的新条目（契约顺序）；文件缺失/坏 JSON/坏版本 → []（降级不阻塞）。 */
+/** 读出 seq > lastSeq 的新条目（契约顺序）；ファイル缺失/坏 JSON/坏版本 → []（降级不阻塞）。 */
 export async function readNewEntries(lastSeq: number, home: string = process.env.PASEO_HOME || join(homedir(), ".paseo")): Promise<OutboxEntry[]> {
   try {
     const raw = await readFile(outboxPath(home), "utf8");
@@ -76,7 +76,7 @@ export async function readNewEntries(lastSeq: number, home: string = process.env
   }
 }
 
-// ── P2b 第二步：decisions 回写（paseo-im → bots+；审批命令解析后落此文件，bots+ 读方代批）──
+// ── P2b 第二步：decisions 回写（paseo-im → bots+；审批命令解析后落此ファイル，bots+ 读方代批）──
 
 export const DECISIONS_CONTRACT_VERSION = "paseo-im-decisions/v1";
 /** size 上限（design §3.5）：超限拒写新条目并自修剪最旧。 */
@@ -115,7 +115,7 @@ export function parseDecisionCommand(text: string): { ref: string; behavior: "al
   return { behavior: m[1] === "批" ? "allow" : "deny", ref: m[2]! };
 }
 
-/** 决策落盘（0600；decisions 文件 watermark v1 未启用——processed 集合+ref 防重+already-decided 三重去重兜底；写方只追加+32KiB 自修剪）。 */
+/** 决策落盘（0600；decisions ファイル watermark v1 未启用——processed 集合+ref 防重+already-decided 三重去重兜底；写方只追加+32KiB 自修剪）。 */
 export async function appendDecision(
   home: string | undefined,
   input: { ref: string; behavior: "allow" | "deny"; channel: z.input<typeof decisionEntryV1>["channel"]; channelUser: string },
@@ -126,7 +126,7 @@ export async function appendDecision(
     const raw = await readFile(file, "utf8");
     doc = decisionsFileV1.parse(JSON.parse(raw));
   } catch {
-    // 缺文件/坏内容 → 从空开始（写方容错；watermark v1 未启用，去重兜底=processed 集合+ref 防重+already-decided）
+    // 缺ファイル/坏内容 → 从空开始（写方容错；watermark v1 未启用，去重兜底=processed 集合+ref 防重+already-decided）
   }
   const decisionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const entry: DecisionEntry = { decisionId, ref: input.ref, behavior: input.behavior, channel: input.channel, channelUser: input.channelUser, ts: new Date().toISOString() };

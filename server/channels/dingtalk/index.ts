@@ -49,7 +49,7 @@ const MONITOR_INTERVAL_MS = 5000;
 const WEBHOOK_MARGIN_MS = 60_000;
 const SEEN_CAP = 1000;
 const STATE_FILE = "dingtalk-state.json";
-const CARD_THINKING_TEXT = "正在思考…";
+const CARD_THINKING_TEXT = "思考中…";
 
 export type DingTalkConnection = Extract<Connection, { channel: "dingtalk" }>;
 
@@ -172,29 +172,29 @@ function isBotMentioned(frame: DingTalkFrame, clientId: string): boolean {
   );
 }
 
-/** 真实入站帧形状 → 规范化消息；机器人自身消息与无文本无媒体噪音返回 skip。 */
+/** 真实入站帧形状 → 规范化消息；bot 自身のメッセージ与无文本无媒体噪音返回 skip。 */
 export function normalizeFrame(
   frame: DingTalkFrame,
   context: { connectionId: string; clientId: string },
 ): FrameOutcome {
   const chatId = str(frame.conversationId);
-  if (!chatId) return { action: "skip", reason: "缺少会话 ID" };
+  if (!chatId) return { action: "skip", reason: "会話 ID がありません" };
   const type = str(frame.conversationType);
   const kind = type === "1" ? ("dm" as const) : type === "2" ? ("group" as const) : undefined;
-  if (!kind) return { action: "skip", reason: `不明的会话类型：${type ?? "空"}`, warn: true };
+  if (!kind) return { action: "skip", reason: `不明な会話タイプ：${type ?? "空"}`, warn: true };
 
   const robotCode = str(frame.robotCode);
   const senderId = str(frame.senderStaffId) ?? str(frame.senderId);
-  if (!senderId) return { action: "skip", reason: "缺少发送者 ID" };
+  if (!senderId) return { action: "skip", reason: "送信者 ID がありません" };
 
   const botId = str(frame.chatbotUserId);
   if (botId && (frame.senderId === botId || frame.senderStaffId === botId)) {
-    return { action: "skip", reason: "机器人自身消息" };
+    return { action: "skip", reason: "bot 自身のメッセージ" };
   }
 
   const msgtype = (str(frame.msgtype) ?? "text").toLowerCase();
   if (msgtype !== "text" && msgtype !== "picture" && msgtype !== "file" && msgtype !== "richtext") {
-    return { action: "skip", reason: `暂不支持的DingTalk消息类型：${msgtype}`, warn: true };
+    return { action: "skip", reason: `未対応の DingTalk メッセージタイプ：${msgtype}`, warn: true };
   }
 
   const content = isRecord(frame.content) ? frame.content : {};
@@ -243,7 +243,7 @@ export function normalizeFrame(
 
   text = stripLeadingMentions(text);
   const hasMedia = media.length > 0;
-  if (!text && !hasMedia) return { action: "skip", reason: "空消息（没有文本或媒体）" };
+  if (!text && !hasMedia) return { action: "skip", reason: "空のメッセージ（テキストもメディアもありません）" };
 
   let replyTo: NormalizedMessage["replyTo"];
   let replyToBot = false;
@@ -371,14 +371,14 @@ async function readDingTalkResponse(response: Response): Promise<unknown> {
     const record = isRecord(parsed) ? parsed : {};
     const detail = str(record.errmsg) ?? str(record.message);
     const provider = record.errcode ?? record.code;
-    throw new DingTalkApiError(`DingTalk服务请求失败（HTTP ${response.status}${detail ? `：${detail}` : ""}）。`, {
+    throw new DingTalkApiError(`DingTalk サービスへのリクエストに失敗しました（HTTP ${response.status}${detail ? `：${detail}` : ""}）。`, {
       status: response.status,
       providerCode: typeof provider === "string" || typeof provider === "number" ? provider : undefined,
     });
   }
   if (isRecord(parsed) && parsed.errcode !== undefined && toNumber(parsed.errcode) !== 0) {
     const errcode = parsed.errcode;
-    throw new DingTalkApiError(`DingTalk服务拒否了请求：${str(parsed.errmsg) ?? String(errcode)}。`, {
+    throw new DingTalkApiError(`DingTalk サービスがリクエストを拒否しました：${str(parsed.errmsg) ?? String(errcode)}。`, {
       status: response.status,
       providerCode: typeof errcode === "string" || typeof errcode === "number" ? errcode : undefined,
     });
@@ -467,7 +467,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     this.deps = deps;
     this.api = new DingTalkApi(deps, ctx.config.clientId, ctx.secrets.clientSecret ?? "", ctx.signal);
     this.statePath = join(ctx.dataDir, STATE_FILE);
-    this.onOuterAbort = () => this.internal.abort(new Error("DingTalk接続已停止"));
+    this.onOuterAbort = () => this.internal.abort(new Error("DingTalk 接続は停止しています"));
     ctx.signal.addEventListener("abort", this.onOuterAbort, { once: true });
   }
 
@@ -484,21 +484,21 @@ export class DingtalkAdapter implements ChannelAdapter {
     const clientSecret = this.ctx.secrets.clientSecret?.trim();
     if (!clientId) {
       throw new UserFacingError(
-        "DingTalk Client ID 未配置：请在接続设置中填写开放平台企业内部应用的 Client ID（AppKey）。",
+        "DingTalk Client ID が未設定です。接続設定にオープンプラットフォーム企業内部アプリの Client ID（AppKey）を入力してください。",
       );
     }
     if (!clientSecret) {
       throw new UserFacingError(
-        "DingTalk Client Secret 未配置：请在接続设置中填写应用的 Client Secret（AppSecret）。",
+        "DingTalk Client Secret が未設定です。接続設定にアプリの Client Secret（AppSecret）を入力してください。",
       );
     }
     try {
       const stored = await readJson(this.statePath, adapterStateSchema.parse);
       if (stored) this.state = stored;
     } catch (error) {
-      // 状態文件损坏不阻断启动：重置空状態并告警（对齐Feishu）。
+      // 状態ファイル损坏不阻断启动：重置空状態并告警（对齐Feishu）。
       this.state = adapterStateSchema.parse({});
-      this.ctx.log("warn", `DingTalk适配器状態文件损坏，已重置去重记录：${asError(error).message}`);
+      this.ctx.log("warn", `DingTalk アダプタの状態ファイルが破損しています。重複排除記録をリセットしました：${asError(error).message}`);
     }
 
     const dw = this.deps.createDw({ clientId, clientSecret });
@@ -518,7 +518,7 @@ export class DingtalkAdapter implements ChannelAdapter {
 
   async stop(): Promise<void> {
     this.stopped = true;
-    this.internal.abort(new Error("DingTalk接続已停止"));
+    this.internal.abort(new Error("DingTalk 接続は停止しています"));
     this.ctx.signal.removeEventListener("abort", this.onOuterAbort);
     if (this.monitor) {
       clearInterval(this.monitor);
@@ -530,7 +530,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     try {
       dw?.disconnect();
     } catch (error) {
-      this.ctx.log("warn", `DingTalk接続断开失败：${asError(error).message}`);
+      this.ctx.log("warn", `DingTalk 接続の切断に失敗しました：${asError(error).message}`);
     }
     if (this.tasks.size > 0) await Promise.allSettled([...this.tasks]);
   }
@@ -557,7 +557,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     try {
       frame = typeof downstream?.data === "string" ? JSON.parse(downstream.data) : downstream?.data;
     } catch {
-      this.ctx.log("warn", "忽略无法解析的DingTalk回调载荷。");
+      this.ctx.log("warn", "解析できない DingTalk コールバックペイロードを無視しました。");
       return;
     }
     if (!isRecord(frame)) return;
@@ -575,7 +575,7 @@ export class DingtalkAdapter implements ChannelAdapter {
       clientId: this.ctx.config.clientId,
     });
     if (outcome.action === "skip") {
-      if (outcome.warn) this.ctx.log("warn", `忽略DingTalk消息：${outcome.reason}`);
+      if (outcome.warn) this.ctx.log("warn", `DingTalk メッセージを無視しました：${outcome.reason}`);
       return;
     }
     const { message, media, conversation } = outcome;
@@ -594,7 +594,7 @@ export class DingtalkAdapter implements ChannelAdapter {
           const stored = await this.downloadMedia(ref, message.messageId, capBytes);
           if (stored) downloaded.push(stored);
         } catch (error) {
-          this.ctx.log("warn", `DingTalk媒体下载失败：${asError(error).message}`);
+          this.ctx.log("warn", `DingTalk メディアのダウンロードに失敗しました：${asError(error).message}`);
         }
       }
     }
@@ -616,7 +616,7 @@ export class DingtalkAdapter implements ChannelAdapter {
   async sendMedia(outbound: OutboundMedia): Promise<SendResult> {
     const kind = outbound.kind === "image" ? ("image" as const) : ("file" as const);
     const bytes = await readFile(outbound.path).catch((error: NodeJS.ErrnoException) => {
-      throw new UserFacingError(`无法读取待发送的${kind === "image" ? "图片" : "文件"} ${outbound.path}：${error.message}`);
+      throw new UserFacingError(`送信予定の${kind === "image" ? "画像" : "ファイル"} ${outbound.path} を読み取れません：${error.message}`);
     });
     const name = safeFileName(outbound.name ?? basename(outbound.path));
     const mediaId = await this.api.uploadMedia(kind, bytes, name, outbound.mime);
@@ -634,7 +634,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     } catch (error) {
       // AI 卡片不可用（无会话记录或卡片接口失败）时降级为无进度的普通回复：
       // 记录 broken 流不抛错，投递分支照常执行，finish 直接 sendText。
-      this.ctx.log("warn", `DingTalk AI 卡片不可用，将直接发送最终回复：${asError(error).message}`);
+      this.ctx.log("warn", `DingTalk AI カードが利用できません。最終応答を直接送信します：${asError(error).message}`);
       this.streams.set(fallbackId, { chatId, broken: true });
       return { streamId: fallbackId };
     }
@@ -642,14 +642,14 @@ export class DingtalkAdapter implements ChannelAdapter {
 
   async streamAppend(streamId: string, text: string): Promise<void> {
     const record = this.streams.get(streamId);
-    if (!record) throw new Error("不明的DingTalk卡片流。");
+    if (!record) throw new Error("不明な DingTalk カードストリームです。");
     if (record.broken) return; // 降级流没有卡片可更新。
     await this.api.updateCard(streamId, cardMarkdown(text));
   }
 
   async streamFinish(streamId: string, text: string): Promise<{ messageId?: string }> {
     const record = this.streams.get(streamId);
-    if (!record) throw new Error("不明的DingTalk卡片流。");
+    if (!record) throw new Error("不明な DingTalk カードストリームです。");
     try {
       if (record.broken) {
         const content = text.trim();
@@ -666,7 +666,7 @@ export class DingtalkAdapter implements ChannelAdapter {
   async testConnection(): Promise<{ ok: boolean; detail?: string }> {
     try {
       await this.api.token();
-      return { ok: true, detail: "DingTalk凭据校验通過。" };
+      return { ok: true, detail: "DingTalk 認証情報の検証に成功しました。" };
     } catch (error) {
       return { ok: false, detail: asError(error).message };
     }
@@ -681,7 +681,7 @@ export class DingtalkAdapter implements ChannelAdapter {
         return {};
       } catch (error) {
         if (this.ctx.signal.aborted) throw error;
-        this.ctx.log("warn", `DingTalk webhook 回复失败，改用机器人接口：${asError(error).message}`);
+        this.ctx.log("warn", `DingTalk webhook 応答に失敗しました。bot インターフェースに切り替えます：${asError(error).message}`);
       }
     }
     await this.api.robotSendText(this.robotTarget(chatId), content);
@@ -701,7 +701,7 @@ export class DingtalkAdapter implements ChannelAdapter {
         return;
       } catch (error) {
         if (this.ctx.signal.aborted) throw error;
-        this.ctx.log("warn", `DingTalk webhook 媒体发送失败，改用机器人接口：${asError(error).message}`);
+        this.ctx.log("warn", `DingTalk webhook メディア送信に失敗しました。bot インターフェースに切り替えます：${asError(error).message}`);
       }
     }
     await this.api.robotSendMedia(this.robotTarget(chatId), kind, mediaId, name);
@@ -724,7 +724,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     }
     const userId = record?.senderId;
     if (!userId) {
-      throw new UserFacingError("无法确定DingTalk接收用户：请先在DingTalk里向机器人发一条消息。");
+      throw new UserFacingError("DingTalk の受信ユーザーを特定できません。先に DingTalk で bot にメッセージを送ってください。");
     }
     return { kind: "dm", chatId, userId, robotCode };
   }
@@ -737,7 +737,7 @@ export class DingtalkAdapter implements ChannelAdapter {
     }
     const userId = record?.senderId;
     if (!userId) {
-      throw new UserFacingError("无法确定DingTalk卡片接收用户：请先在DingTalk里向机器人发一条消息。");
+      throw new UserFacingError("DingTalk カードの受信ユーザーを特定できません。先に DingTalk で bot にメッセージを送ってください。");
     }
     return { type: "user", userId, robotCode };
   }
@@ -751,21 +751,21 @@ export class DingtalkAdapter implements ChannelAdapter {
     if (!url && ref.downloadCode) {
       url = await this.api.downloadUrl(ref.downloadCode, ref.robotCode || this.ctx.config.clientId);
     }
-    if (!url) throw new DingTalkApiError("DingTalk没有提供可用的媒体下载地址。");
+    if (!url) throw new DingTalkApiError("DingTalk は利用可能なメディアダウンロードアドレスを提供しませんでした。");
     const fetchUrl =
       this.deps.fetchUrl ?? ((target: string) => fetch(target, { redirect: "follow", signal: this.ctx.signal }));
     const response = await fetchUrl(url);
     if (!response.ok) {
-      throw new DingTalkApiError(`DingTalk媒体下载失败（HTTP ${response.status}）。`);
+      throw new DingTalkApiError(`DingTalk メディアのダウンロードに失敗しました（HTTP ${response.status}）。`);
     }
     const bytes = Buffer.from(await response.arrayBuffer());
     if (capBytes > 0 && bytes.byteLength > capBytes) {
-      this.ctx.log("warn", `DingTalk媒体超过大小上限（${bytes.byteLength} 字节），已跳过。`);
+      this.ctx.log("warn", `DingTalk メディアがサイズ上限（${bytes.byteLength} バイト）を超えています。スキップしました。`);
       return undefined;
     }
     const name = safeFileName(ref.name ?? defaultMediaName(ref.kind));
     await mkdir(this.ctx.mediaDir, { recursive: true, mode: 0o700 });
-    // message_id 前缀防同名覆盖（参照Feishu），展示名保持原始文件名。
+    // message_id 前缀防同名覆盖（参照Feishu），展示名保持原始ファイル名。
     const path = join(this.ctx.mediaDir, `${messageId}-${name}`);
     await writeFile(path, bytes, { mode: 0o600 });
     return { kind: ref.kind, path, mime: mimeFromName(name), name };
@@ -790,7 +790,7 @@ export class DingtalkAdapter implements ChannelAdapter {
           // 部分 SDK 实现 connect 在 socket open 前同步 resolve：等準備完了再清退
           // 避，否则 while 立即重入 connect 造成接続风暴。
           const open = await (this.deps.waitConnected ?? waitUntilOpen)(dw, this.internal.signal);
-          if (!open) throw new DingTalkApiError("DingTalk长接続未在タイムアウト内準備完了。");
+          if (!open) throw new DingTalkApiError("DingTalk 長期接続がタイムアウト内に準備完了しませんでした。");
           this.backoffIndex = 0;
         } catch (error) {
           if (this.internal.signal.aborted) return;

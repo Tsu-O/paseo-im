@@ -392,7 +392,7 @@ test("start：bot info 网络失败抛接続错误", async () => {
   harness.lark.botInfoError = new Error("ECONNREFUSED");
   await assert.rejects(harness.adapter.start(), (error: unknown) => {
     assert.ok(error instanceof UserFacingError);
-    assert.match(error.message, /无法接続Feishu服务/);
+    assert.match(error.message, /Feishu サービスに接続できません/);
     return true;
   });
 });
@@ -465,7 +465,7 @@ test("normalize：回复机器人消息 → replyToBot（own 集与 message.get 
   assert.equal(harness.received[2]?.trigger.replyToBot, false);
 });
 
-test("normalize：同一 message_id 去重只投递一次；重启后状態文件继续去重", async () => {
+test("normalize：同一 message_id 去重只投递一次；重启后状態ファイル继续去重", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "feishu-test-"));
   const first = await createHarness({ dataDir });
   await first.adapter.start();
@@ -482,7 +482,7 @@ test("normalize：同一 message_id 去重只投递一次；重启后状態文�
   assert.equal(second.received.length, 1);
 });
 
-test("normalize：机器人自身消息与噪音不投递", async () => {
+test("normalize：bot 自身のメッセージ与噪音不投递", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   await harness.dispatcher.emit(dmEvent("om_bot1", {}, { sender_type: "app" }));
@@ -494,7 +494,7 @@ test("normalize：机器人自身消息与噪音不投递", async () => {
   assert.equal(harness.received.length, 0);
 });
 
-test("normalize：图片消息下载进 mediaDir 并附媒体信息", async () => {
+test("normalize：画像消息下载进 mediaDir 并附媒体信息", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   harness.lark.resources.set("img_key_9", Buffer.from("png-bytes"));
@@ -517,7 +517,7 @@ test("normalize：图片消息下载进 mediaDir 并附媒体信息", async () =
   assert.equal(media[0]!.mime, "image/jpeg"); // 兜底命名 image.jpg
 });
 
-test("normalize：文件消息按 file 类型下载，保留原始文件名与 mime", async () => {
+test("normalize：ファイル消息按 file 类型下载，保留原始ファイル名与 mime", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   harness.lark.resources.set("file_key_7", Buffer.from("%PDF-1.4"));
@@ -636,7 +636,7 @@ test("sendText：业务码非 0 抛用户可读错误", async () => {
     harness.adapter.sendText({ chatId: "oc_group1", text: "hi" }),
     (error: unknown) => {
       assert.ok(error instanceof UserFacingError);
-      assert.match(error.message, /补齐所需权限|开通所需权限/);
+      assert.match(error.message, /必要な権限/);
       return true;
     },
   );
@@ -667,7 +667,7 @@ test("流式进度：cardkit 无权限 → 警告并回退为直接发送", asyn
   await harness.adapter.start();
   harness.lark.cardError = new Error("permission denied (code 40999)");
   const { streamId } = await harness.adapter.streamStart!("oc_group1");
-  assert.match(harness.logs.join("\n"), /进度卡片创建失败/);
+  assert.match(harness.logs.join("\n"), /進行カードの作成に失敗/);
   assert.equal(harness.lark.creates.length, 0); // 未发卡片消息
   await harness.adapter.streamAppend!(streamId, "⏳ 1s");
   const result = await harness.adapter.streamFinish!(streamId, "最终答案");
@@ -683,7 +683,7 @@ test("流式进度：卡片更新失败 → 置 broken 并在完成时直接发�
   harness.lark.cardUpdateError = new Error("card update failed (99991663)");
   const { streamId } = await harness.adapter.streamStart!("oc_group1");
   await harness.adapter.streamAppend!(streamId, "⏳ 2s");
-  assert.match(harness.logs.join("\n"), /进度卡片更新失败/);
+  assert.match(harness.logs.join("\n"), /進行カードの更新に失敗/);
   const result = await harness.adapter.streamFinish!(streamId, "兜底答案");
   const textCreates = harness.lark.creates.filter((call) => call.msg_type === "text");
   assert.equal(textCreates.length, 1);
@@ -698,7 +698,7 @@ test("流式进度：超长回复卡片放不下 → 卡片提示 + 分条完整
   const big = "字".repeat(6000); // 18 000 字节 > 卡片安全预算
   const result = await harness.adapter.streamFinish!(streamId, big);
   const lastUpdate = harness.lark.cardUpdates.at(-1);
-  assert.match(cardContent(lastUpdate?.data), /分条发送/);
+  assert.match(cardContent(lastUpdate?.data), /分割して送信/);
   // 卡片消息 1 条 + 文本分条（6000 字 → 4000 + 2000）。
   const textCreates = harness.lark.creates.filter((call) => call.msg_type === "text");
   assert.equal(textCreates.length, 2);
@@ -707,7 +707,7 @@ test("流式进度：超长回复卡片放不下 → 卡片提示 + 分条完整
   assert.ok(result.messageId);
 });
 
-test("sendMedia：图片上传 → image_key → 图片消息；caption 追加文本", async () => {
+test("sendMedia：画像上传 → image_key → 画像消息；caption 追加文本", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   const imagePath = join(harness.dataDir, "out.png");
@@ -726,7 +726,7 @@ test("sendMedia：图片上传 → image_key → 图片消息；caption 追加�
   assert.ok(result.messageId);
 });
 
-test("sendMedia：文件超 30MB 拒否发送", async () => {
+test("sendMedia：ファイル超 30MB 拒否发送", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   const bigPath = join(harness.dataDir, "big.bin");
@@ -803,7 +803,7 @@ test("重连：WS onError 走退避重启、重建 WSClient 实例并关闭旧�
   assert.equal(clients.length, 2, "重连必须重建 WSClient 实例，避免与 SDK 内部重连叠加双路");
   assert.equal(clients[0]!.closes, 1, "旧实例应显式关闭，阻断其内部自动重连");
   assert.equal(clients[1]!.starts, 1);
-  assert.match(harness.logs.join("\n"), /重连/);
+  assert.match(harness.logs.join("\n"), /再接続/);
   assert.equal(harness.errors.some((error) => error.message === "接続已断开"), true);
   hooks.onReady?.();
 });
@@ -819,7 +819,7 @@ test("abort：信号中止即清理 WS，后续事件不再投递", async () => 
   assert.equal(harness.received.length, 0);
 });
 
-test("状態文件：own 消息 id 持久化，供重启后 replyToBot 判定", async () => {
+test("状態ファイル：own 消息 id 持久化，供重启后 replyToBot 判定", async () => {
   const harness = await createHarness();
   await harness.adapter.start();
   await harness.adapter.sendText({ chatId: "oc_group1", text: "会被记住" });
