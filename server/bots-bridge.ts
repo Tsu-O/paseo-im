@@ -95,6 +95,12 @@ function defaultModel(
   return preferred?.id ?? null;
 }
 
+/** exact MCP grants を受け付ける provider (oliexe supportsToolGrants と逐字対応)。
+ * 非対応 provider に渡すと daemon が chat 作成ごと拒否する。 */
+function supportsToolGrants(provider: string): boolean {
+  return /^(claude|codex|opencode)(\b|$)/.test(provider);
+}
+
 /** "server/tool" エントリ → exact grant。不正形式は捨てる (oliexe toolGrants 相当)。 */
 function toolGrants(entries: readonly string[]): { kind: "mcp"; server: string; tool: string }[] {
   return entries.flatMap((entry) => {
@@ -153,7 +159,11 @@ export async function buildBotThreadAgentSpec(
   const quiet = mount?.tools
     ? [...QUIET_TOOLS, ...(bot.contactBots === "allow" ? (["ask_bot"] as const) : [])].map((tool) => `${TOOLS_MCP_NAME}/${tool}`)
     : [];
-  const preapproved = toolGrants([...quiet, ...(bot.alwaysAllow ?? [])]).filter((grant) => grant.server in mcpServers);
+  // devin 等 exact grant 非対応 provider では toolPolicy ごと省略する
+  // (daemon が agent 作成を拒否する: "cannot preapprove exact MCP tools")
+  const preapproved = supportsToolGrants(bot.provider)
+    ? toolGrants([...quiet, ...(bot.alwaysAllow ?? [])]).filter((grant) => grant.server in mcpServers)
+    : [];
 
   return {
     agentId,

@@ -133,7 +133,26 @@ test("buildBotThreadAgentSpec：RPC 合成と config 組立 (provider/mcpServers
     assert.equal(spec.config.systemPrompt, "人格プロンプト memory込み");
     assert.ok(spec.config.mcpServers?.bots);
     assert.ok(spec.config.mcpServers?.composio);
-    // quiet tools + alwaysAllow が grant 化され、mcpServers に無い server は落ちる
+    // devin は exact grant 非対応: toolPolicy は省略される
+    // (daemon が agent 作成を拒否するため — oliexe supportsToolGrants 相当)
+    assert.equal(spec.config.toolPolicy, undefined);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("buildBotThreadAgentSpec：claude では quiet tools + alwaysAllow が grant 化される", async () => {
+  const home = await tempHome([botDoc({ provider: "claude", model: "sonnet", alwaysAllow: ["composio/search"] })]);
+  try {
+    const calls: { method: string; input: unknown }[] = [];
+    const spec = await buildBotThreadAgentSpec(
+      {
+        invokePluginRpc: rpcStub(calls),
+        providersSnapshot: async () => ({ entries: [] }),
+        home,
+      },
+      BOT_ID,
+    );
     const preapproved = spec.config.toolPolicy?.preapproved ?? [];
     assert.ok(preapproved.some((grant) => grant.server === "bots" && grant.tool === "list_bots"));
     assert.ok(preapproved.some((grant) => grant.server === "composio" && grant.tool === "search"));
