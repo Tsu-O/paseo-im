@@ -31,7 +31,7 @@ import type { AdapterContext } from "../../server/channels/types.ts";
 
 const BOT_ID = "900000000000000001";
 const TOKEN = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.BBBBBB.CCCCCCCCCCCCCCCCCCCCCCCCCCCC";
-const GATEWAY_URL = "wss://gateway.discord.gg/?v=10&encodings=json";
+const GATEWAY_URL = "wss://gateway.discord.gg/?v=10&encoding=json";
 const CONNECTION_ID = "8f0e3a2c-1b4d-4e5f-9a6b-7c8d9e0f1a2b";
 
 type RestHandler = (method: string, path: string, body: unknown) => unknown;
@@ -329,6 +329,48 @@ test("start completes handshake, identifies and heartbeats", async (t) => {
 
   await adapter.stop();
   assert.deepEqual(socket.closed, [{ code: 1000, reason: "paseo-im 停止" }]);
+});
+
+test("start: バージョン指定のない gateway URL に v=10&encoding=json を強制付与する（末尾スラッシュなし）", async (t) => {
+  const env = makeDeps();
+  const { ctx } = await makeCtx();
+  env.handlers.set("GET /users/@me", () => ({ id: BOT_ID, username: "paseo-bot", bot: true }));
+  env.handlers.set("GET /gateway/bot", () => ({ url: "wss://gateway.discord.gg" }));
+  const adapter = createAdapter(ctx, env.deps);
+  t.after(() => adapter.stop());
+  const started = adapter.start();
+  await waitFor(() => env.sockets.length > 0);
+  assert.equal(env.sockets[0].url, "wss://gateway.discord.gg/?v=10&encoding=json");
+  env.sockets[0].open();
+  env.sockets[0].receive({ op: 10, d: { heartbeat_interval: 1000 }, s: null });
+  await started.catch(() => {});
+});
+
+test("start: 末尾スラッシュ・既存 query の gateway URL も v=10&encoding=json に正規化する", async (t) => {
+  const env = makeDeps();
+  const { ctx } = await makeCtx();
+  env.handlers.set("GET /users/@me", () => ({ id: BOT_ID, username: "paseo-bot", bot: true }));
+  env.handlers.set("GET /gateway/bot", () => ({ url: "wss://gateway.discord.gg/" }));
+  const adapterA = createAdapter(ctx, env.deps);
+  t.after(() => adapterA.stop());
+  const startedA = adapterA.start();
+  await waitFor(() => env.sockets.length > 0);
+  assert.equal(env.sockets[0].url, "wss://gateway.discord.gg/?v=10&encoding=json");
+  await adapterA.stop();
+
+  // 既存 query（例: ?v=9&encoding=etf）は保持ではなく上書きする
+  const env2 = makeDeps();
+  const { ctx: ctx2 } = await makeCtx();
+  env2.handlers.set("GET /users/@me", () => ({ id: BOT_ID, username: "paseo-bot", bot: true }));
+  env2.handlers.set("GET /gateway/bot", () => ({ url: "wss://gateway.discord.gg/?v=9&encoding=etf" }));
+  const adapterB = createAdapter(ctx2, env2.deps);
+  t.after(() => adapterB.stop());
+  const startedB = adapterB.start();
+  await waitFor(() => env2.sockets.length > 0);
+  const url2 = new URL(env2.sockets[0].url);
+  assert.equal(url2.searchParams.get("v"), "10");
+  assert.equal(url2.searchParams.get("encoding"), "json");
+  await adapterB.stop();
 });
 
 test("start rejects when token is missing or malformed", async (t) => {

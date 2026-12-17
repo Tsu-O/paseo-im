@@ -231,7 +231,10 @@ export class DiscordAdapter implements ChannelAdapter {
     if (url === "") {
       throw new UserFacingError("Discord が利用可能な Gateway アドレスを返しませんでした。しばらくしてから再試行するか Discord のサービス状態を確認してください。");
     }
-    const versioned = url.includes("?") ? url : `${url}/?v=10&encoding=json`;
+    const gw = new URL(url);
+    gw.searchParams.set("v", "10");
+    gw.searchParams.set("encoding", "json");
+    const versioned = gw.toString();
     await this.connect(versioned);
   }
 
