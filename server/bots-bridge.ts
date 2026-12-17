@@ -11,7 +11,7 @@
  *     非空なら警告ログを出して無視する
  *   - toolPolicy.preapproved は quiet tools + alwaysAllow のみ再現する
  */
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -141,6 +141,23 @@ export async function buildBotThreadAgentSpec(
   })) as { systemPrompt?: string };
   if (typeof promptResult?.systemPrompt !== "string" || !promptResult.systemPrompt) {
     throw new Error("bots.system-prompt RPC が systemPrompt を返しませんでした (paseo-bots の版を確認してください)");
+  }
+
+  /* ACP 系 provider (devin 等) は config.systemPrompt を無視する (paseo 0.18.x:
+   * acp-agent.js が同フィールドを読まず session/new にも載らない)。一方 devin は
+   * cwd の AGENTS.md を native に読む。bot home は agent の cwd なので、合成済み
+   * prompt を AGENTS.md に書いて人格/memory/skills を届ける (hermes profile 型)。
+   * systemPrompt config も併せて渡すので非 ACP provider では二重注入になるが、
+   * 内容は同一で害はない。書込み失敗は人格欠落で静かに劣化するため warn を出す。 */
+  try {
+    const homeInfo = (await deps.invokePluginRpc("paseo-bots", "bots.ensure-home", { botId })) as { path?: string };
+    if (typeof homeInfo?.path === "string" && homeInfo.path) {
+      await writeFile(join(homeInfo.path, "AGENTS.md"), promptResult.systemPrompt, "utf8");
+    } else {
+      log("warn", `bots.ensure-home が path を返しませんでした。AGENTS.md 経由の人格注入をスキップします (bot=${botId})`);
+    }
+  } catch (error) {
+    log("warn", `bot home への AGENTS.md 書込みに失敗しました。ACP provider では人格が載りません (bot=${botId}): ${(error as Error).message}`);
   }
 
   const mount = (await deps.invokePluginRpc("paseo-bots", "bots.mount", { botId, agentId })) as {

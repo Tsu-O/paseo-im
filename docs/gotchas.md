@@ -240,3 +240,13 @@ PASEO_HOME=$T paseo daemon stop --home $T
 **修復**: 待機条件の文字列もアサーションと同じく翻訳対象。テスト修正時は `includes(` / `startsWith(` / regex をアサーション用途・待機用途の両方で洗うこと。
 
 **検証**: tests/channels/wecom-app.test.ts — 起動ヘルスチェック待機・コールバックリッスンログの2箇所。
+
+## 12. ACP provider (devin) は config.systemPrompt を完全に drop する
+
+**現象**: botThread agent の daemon 永続化 config には正しい systemPrompt (persona+memory+skill) が保存されているのに、agent の振る舞いに人格が一切反映されない。agent 本人に尋ねると「Skills セクションは見えない」と回答する。
+
+**根因**: paseo 0.18.x の ACP 系 provider (devin/copilot/cursor/kimi 等) は `config.systemPrompt` を一度も読まない。`acp-agent.js` の `session/new` は `cwd` と `mcpServers` のみ送信し、`composeAgentSystemPrompt` (agent config + daemon append + plugin append の合成) の消費者は claude/codex/opencode/pi/omp のみ。devin 専用コードは paseo server に存在せず generic ACP アダプタ経由。upstream では getpaseo/paseo#8705 として既知 (daemon.appendSystemPrompt 起点の報告だが根は同じで agent config systemPrompt も届かない)。token 数 (InputTokens ~19k) は devin 素の prompt が大きいだけで注入の証拠にならない — 注入検証は token 数ではなく行動か永続化 config と行動の突合で行うこと。
+
+**修復**: devin CLI は cwd の AGENTS.md を native に読む (ACP セッションでも同様)。bot home は agent の cwd なので、bridge が `bots.ensure-home` RPC で bot home を取得し合成済み prompt を `AGENTS.md` に書き込む (hermes profile 型のファイル配置)。systemPrompt config も併せて渡すため非 ACP provider では二重注入になるが内容は同一で害はない。
+
+**検証**: tests/bots-bridge.test.ts — ensure-home RPC 呼出しと AGENTS.md 内容の検証。実機 E2E は Discord 新規スレッドで skill 知識テスト。

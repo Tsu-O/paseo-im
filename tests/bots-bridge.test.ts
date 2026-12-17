@@ -1,7 +1,7 @@
 /** bots-bridge (issue #680): スレッドごと bot agent 生成の単体/結合テスト。 */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, mkdir, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PaseoApi } from "@getpaseo/client";
@@ -11,6 +11,7 @@ import { paseoImTargetsV1, CONTRACT_VERSION, type PaseoImTargetEntry } from "../
 import { StateStore } from "../server/state-store.ts";
 import { emptyPolicy, connectionSchema, type Connection } from "../shared/config.ts";
 
+let botHomeDir: string | undefined;
 const CONNECTION_ID = "00000000-0000-4000-8000-000000000099";
 const BOT_ID = "bot-test-1";
 const WORKSPACE_ID = "ws-bot-1";
@@ -54,6 +55,10 @@ function rpcStub(calls: { method: string; input: unknown }[]): InvokePluginRpc {
         tools: { type: "http", url: "http://localhost/tools" },
         apps: { type: "http", url: "http://localhost/apps" },
       };
+    }
+    if (method === "bots.ensure-home") {
+      botHomeDir ??= await mkdtemp(join(tmpdir(), "paseo-im-bots-bridge-bothome-"));
+      return { root: botHomeDir, path: botHomeDir };
     }
     throw new Error(`unexpected rpc ${method}`);
   };
@@ -136,6 +141,32 @@ test("buildBotThreadAgentSpec：RPC 合成と config 組立 (provider/mcpServers
     // devin は exact grant 非対応: toolPolicy は省略される
     // (daemon が agent 作成を拒否するため — oliexe supportsToolGrants 相当)
     assert.equal(spec.config.toolPolicy, undefined);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("buildBotThreadAgentSpec：AGENTS.md を bot home に書く (ACP systemPrompt drop 対策)", async () => {
+  const home = await tempHome([botDoc()]);
+  try {
+    const calls: { method: string; input: unknown }[] = [];
+    await buildBotThreadAgentSpec(
+      {
+        invokePluginRpc: rpcStub(calls),
+        providersSnapshot: async () => ({ entries: [] }),
+        home,
+      },
+      BOT_ID,
+    );
+    // ensure-home RPC が呼ばれ、合成 prompt が AGENTS.md に書かれる
+    const ensureCall = calls.find((call) => call.method === "bots.ensure-home");
+    assert.ok(ensureCall);
+    assert.equal((ensureCall.input as { botId: string }).botId, BOT_ID);
+    assert.ok(botHomeDir);
+    const written = await readFile(join(botHomeDir!, "AGENTS.md"), "utf8");
+    assert.equal(written, "人格プロンプト memory込み");
+    await rm(botHomeDir!, { recursive: true, force: true });
+    botHomeDir = undefined;
   } finally {
     await rm(home, { recursive: true, force: true });
   }

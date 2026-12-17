@@ -23,7 +23,11 @@ contract target に `botThread: {botId, workspaceId}` を指定すると、固�
 人格/memory は `paseo-bots` plugin の公式 RPC (`bots.system-prompt` / `bots.mount`) から組み立て、
 生成 agent には `paseo-bots.bot` label を付ける (Bots UI から管理可能)。顕式 binding/デフォルト宛先は
 contract より優先。v1 の既知のギャップ: library skills MCP 未対応 (警告ログのうえ無視)。
-検証: `node --test tests/bots-bridge.test.ts` (8 件)。
+
+ACP 系 provider (devin 等) は config.systemPrompt を drop するため (gotchas §12)、bridge は
+合成済み prompt を bot home の `AGENTS.md` にも書き込む — devin は cwd の AGENTS.md を native
+に読むため、これで persona/memory/skills が届く (hermes profile 型)。
+検証: `node --test tests/bots-bridge.test.ts` (10 件)。
 
 ## 2. 缺陷修复索引（实机调试全记录，按主题）
 
