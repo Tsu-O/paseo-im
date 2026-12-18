@@ -27,6 +27,11 @@ contract より優先。v1 の既知のギャップ: library skills MCP 未対�
 ACP 系 provider (devin 等) は config.systemPrompt を drop するため (gotchas §12)、bridge は
 合成済み prompt を bot home の `AGENTS.md` にも書き込む — devin は cwd の AGENTS.md を native
 に読むため、これで persona/memory/skills が届く (hermes profile 型)。
+
+また送信者の信頼階層化を実装: `policy.operators` (認証済み owner) のメッセージには untrusted-input
+warning を付けず「信頼済み operator」と注記する。それ以外の送信者は従来通り warning 付き。
+owner の直接指示は bot の存在意義であり、伝送経路ではなく送信者で信頼性を決める設計
+(issue #682 の前提課題)。検証: tests/bridge.test.ts の信頼階層化2件。
 検証: `node --test tests/bots-bridge.test.ts` (10 件)。
 
 ## 2. 缺陷修复索引（实机调试全记录，按主题）

@@ -224,6 +224,28 @@ test("私聊消息全链路：派发→等待→分段回复", async () => {
   h.deferred.stop();
 });
 
+test("信頼階層化: operator のメッセージには untrusted warning を付けない", async () => {
+  const h = await harness({ policyOperators: ["user-1"] });
+  await h.bridge.handle(dmMessage());
+  await h.queue.idle();
+  assert.equal(h.agentCalls.send.length, 1);
+  const prompt = h.agentCalls.send[0]!.text;
+  assert.ok(!prompt.includes("信頼できない入力"), `prompt=${prompt}`);
+  assert.ok(prompt.includes("信頼済み operator"), `prompt=${prompt}`);
+  h.deferred.stop();
+});
+
+test("信頼階層化: 非 operator のメッセージには従来通り warning を付ける", async () => {
+  const h = await harness({ policyOperators: ["someone-else"] });
+  await h.bridge.handle(dmMessage());
+  await h.queue.idle();
+  assert.equal(h.agentCalls.send.length, 1);
+  const prompt = h.agentCalls.send[0]!.text;
+  assert.ok(prompt.includes("信頼できない入力"), `prompt=${prompt}`);
+  assert.ok(!prompt.includes("信頼済み operator"), `prompt=${prompt}`);
+  h.deferred.stop();
+});
+
 test("同 messageId 幂等去重", async () => {
   const h = await harness({});
   await h.bridge.handle(dmMessage());
