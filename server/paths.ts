@@ -3,7 +3,9 @@ import { homedir } from "node:os";
 
 export const paseoHome: string = process.env.PASEO_HOME || join(homedir(), ".paseo");
 
-export const dataRoot: string = join(paseoHome, "plugin-data", "paseo-im");
+/** Plugin-data directory name. Matches the fork manifest id (paseo-im-tsuo) so
+ * plugin-data is isolated from upstream paseo-im on the same host. */
+export const dataRoot: string = join(paseoHome, "plugin-data", "paseo-im-tsuo");
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
