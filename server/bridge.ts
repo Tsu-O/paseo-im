@@ -606,12 +606,18 @@ export class Bridge {
     api: PaseoApi,
   ): Promise<string | null> {
     const settings = await this.deps.settings();
-    if (rateLimitRecoveryPlan(detail, settings.rateLimitFallbackModels) === "fallback-then-wait-free") {
+    if (
+      rateLimitRecoveryPlan(
+        detail,
+        settings.rateLimitFallbackModels,
+        settings.rateLimitWaitThresholdMinutes * 60_000,
+      ) === "fallback-then-wait-free"
+    ) {
       const answered = await this.tryFallbackModels(job, agent, prompt, wait, api, settings.rateLimitFallbackModels);
       if (answered !== null) return answered;
     }
     if (!settings.rateLimitRetryAfterReset) return null;
-    return this.retryFreeAfterReset(job, agent, prompt, wait, detail);
+    return this.retryFreeAfterReset(job, agent, prompt, wait, detail, settings.rateLimitMaxResetAttempts);
   }
 
   /** fallback model で botThread agent を作り直して再送する。成功なら回答テキスト。
@@ -675,9 +681,10 @@ export class Bridge {
     prompt: string,
     wait: (target: ReturnType<PaseoApi["agents"]["ref"]>) => Promise<Awaited<ReturnType<typeof waitForTask>>>,
     detail: string,
+    maxAttempts: number = maxResetAttempts,
   ): Promise<string | null> {
     let lastDetail = detail;
-    for (let attempt = 1; attempt <= maxResetAttempts; attempt += 1) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       if (this.deps.signal.aborted) return null;
       const waitMs = parseRateLimitResetMs(lastDetail);
       this.deps.log("warn", `rate limit の reset 待ち (${Math.round(waitMs / 1000)}s) 後に無料モデルで再試行します (${job.messageId.slice(0, 8)})`);

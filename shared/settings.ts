@@ -21,6 +21,10 @@ export const imSettings = defineSettings({
       /** fallback model が無い/全滅したとき、reset 時間だけ待って同じ agent に
        * 再送する (無料モデルの rate limit は数分で解除されるため)。 */
       rateLimitRetryAfterReset: z.boolean().default(true),
+      /** reset がこの分数以内なら待機して無料モデルで再試行 (超えたら fallback)。 */
+      rateLimitWaitThresholdMinutes: z.number().int().min(0).max(120).default(2),
+      /** reset 待ちリトライの最大回数。 */
+      rateLimitMaxResetAttempts: z.number().int().min(1).max(10).default(3),
     })
     .strict(),
 });

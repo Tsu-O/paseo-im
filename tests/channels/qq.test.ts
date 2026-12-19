@@ -133,6 +133,8 @@ async function makeCtx(overrides: { secrets?: Record<string, string> } = {}) {
       deferTimeoutMinutes: 30,
   rateLimitFallbackModels: [],
   rateLimitRetryAfterReset: true,
+  rateLimitWaitThresholdMinutes: 2,
+  rateLimitMaxResetAttempts: 3,
     }),
     log: (level, message) => logs.push(`${level}:${message}`),
     onMessage: (message) => messages.push(message),

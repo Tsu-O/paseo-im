@@ -33,8 +33,9 @@ export type RateLimitRecoveryPlan = "wait-free" | "fallback-then-wait-free";
 export function rateLimitRecoveryPlan(
   detail: string,
   fallbackModels: readonly string[],
+  waitThresholdMs: number = freeModelWaitThresholdMs,
 ): RateLimitRecoveryPlan {
-  if (parseRateLimitResetMs(detail) > freeModelWaitThresholdMs && fallbackModels.length > 0) {
+  if (parseRateLimitResetMs(detail) > waitThresholdMs && fallbackModels.length > 0) {
     return "fallback-then-wait-free";
   }
   return "wait-free";

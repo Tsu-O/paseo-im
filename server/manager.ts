@@ -78,7 +78,7 @@ export class Manager {
     });
     this.botsContract = new BotsContractLoader({
       home,
-      log: (level, message) => console[level === "info" ? "log" : level](`[paseo-im bots-contract] ${message}`),
+      log: (level, message) => console[level === "info" ? "log" : level](`[paseo-im-tsuo bots-contract] ${message}`),
     });
   }
 
@@ -88,7 +88,7 @@ export class Manager {
 
   private makeLogger(connection: Connection): (level: "info" | "warn" | "error", message: string) => void {
     return (level, message) =>
-      console[level === "info" ? "log" : level](`[paseo-im ${connection.channel}/${connection.name}] ${message}`);
+      console[level === "info" ? "log" : level](`[paseo-im-tsuo ${connection.channel}/${connection.name}] ${message}`);
   }
 
   settings(): Promise<ImSettings> {
@@ -105,7 +105,7 @@ export class Manager {
     for (const connection of this.registry.list()) {
       if (connection.enabled) {
         void this.activate(connection).catch((error) => {
-          console.error(`[paseo-im ${connection.channel}/${connection.name}] 起動に失敗しました：${(error as Error).message}`);
+          console.error(`[paseo-im-tsuo ${connection.channel}/${connection.name}] 起動に失敗しました：${(error as Error).message}`);
         });
       }
     }
@@ -462,7 +462,7 @@ export class Manager {
         deferred: { track: (id) => this.deferred.track(id), resolve: (id) => this.deferred.resolve(id) },
         signal: this.controller.signal,
         log: (level, message) =>
-          console[level === "info" ? "log" : level](`[paseo-im ${connection.channel}/${connection.name}] ${message}`),
+          console[level === "info" ? "log" : level](`[paseo-im-tsuo ${connection.channel}/${connection.name}] ${message}`),
         contractTargets: () => this.botsContract.all,
         tryOwnerPairing: (senderId, chatId, code) =>
           applyOwnerPairing({ book: this.pairingBook, state, connectionId: connection.id, senderId, chatId, code }),
@@ -491,17 +491,17 @@ export class Manager {
       signal: this.controller.signal,
       settings: () => this.settings(),
       log: (level, message) =>
-        console[level === "info" ? "log" : level](`[paseo-im ${connection.channel}/${connection.name}] ${message}`),
+        console[level === "info" ? "log" : level](`[paseo-im-tsuo ${connection.channel}/${connection.name}] ${message}`),
       onMessage: (message) => {
         void bridge.handle(message).catch((error) => {
-          console.error(`[paseo-im ${connection.channel}] メッセージ処理に失敗しました：${(error as Error).message}`);
+          console.error(`[paseo-im-tsuo ${connection.channel}] メッセージ処理に失敗しました：${(error as Error).message}`);
         });
       },
       onGroups: (events) => void this.onGroupEvents(connection.id, events),
       onError: (error) => {
         this.errors.set(connection.id, error.message);
         this.ready.delete(connection.id);
-        console.error(`[paseo-im ${connection.channel}/${connection.name}] ${error.message}`);
+        console.error(`[paseo-im-tsuo ${connection.channel}/${connection.name}] ${error.message}`);
       },
       updateConfig: async (fields) => {
         await this.registry.mutate(connection.id, (entry) => ({ ...entry, ...fields }) as Connection);
@@ -520,7 +520,7 @@ export class Manager {
       .catch((error) => {
         this.errors.set(connection.id, (error as Error).message);
         this.ready.delete(connection.id);
-        console.error(`[paseo-im ${connection.channel}/${connection.name}] 起動に失敗しました：${(error as Error).message}`);
+        console.error(`[paseo-im-tsuo ${connection.channel}/${connection.name}] 起動に失敗しました：${(error as Error).message}`);
       });
   }
 
@@ -532,10 +532,10 @@ export class Manager {
   private resumeOrphanJobs(connection: Connection, entry: ActiveConnection): void {
     const orphans = entry.state.resumableJobs();
     if (!orphans.length) return;
-    console.log(`[paseo-im ${connection.channel}/${connection.name}] 中断していた ${orphans.length} 件の応答を復旧しました。`);
+    console.log(`[paseo-im-tsuo ${connection.channel}/${connection.name}] 中断していた ${orphans.length} 件の応答を復旧しました。`);
     for (const job of orphans) {
       void entry.bridge.rerunQueued(job.messageId).catch((error) => {
-        console.error(`[paseo-im ${connection.channel}/${connection.name}] 復旧に失敗しました（${job.messageId}）：${(error as Error).message}`);
+        console.error(`[paseo-im-tsuo ${connection.channel}/${connection.name}] 復旧に失敗しました（${job.messageId}）：${(error as Error).message}`);
       });
     }
   }

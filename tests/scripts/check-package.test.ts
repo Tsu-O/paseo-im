@@ -42,7 +42,7 @@ async function fixture(options: GuardOptions): Promise<string> {
   await writeFile(
     join(dir, "paseo-plugin.json"),
     JSON.stringify({
-      id: "paseo-im",
+      id: "paseo-im-tsuo",
       icon: "assets/icon.png",
       requirements: { paseo: ">=0.15.2" },
       build: [["npm", "ci", "--omit=dev", "--ignore-scripts"]],

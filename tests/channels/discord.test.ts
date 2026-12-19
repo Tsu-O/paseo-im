@@ -137,6 +137,8 @@ const TEST_SETTINGS: ImSettings = {
   deferTimeoutMinutes: 30,
   rateLimitFallbackModels: [],
   rateLimitRetryAfterReset: true,
+  rateLimitWaitThresholdMinutes: 2,
+  rateLimitMaxResetAttempts: 3,
 };
 
 async function makeCtx(overrides: Partial<AdapterContext<DiscordConnection>> = {}): Promise<CtxEnv> {

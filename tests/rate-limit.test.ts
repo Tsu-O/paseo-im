@@ -33,4 +33,6 @@ test("rateLimitRecoveryPlan：2分以内は待機、2分超はfallback、fallbac
   assert.equal(rateLimitRecoveryPlan(longReset, ["swe-2-1-low-priority"]), "fallback-then-wait-free");
   // 2分超でも fallback 未設定なら待機
   assert.equal(rateLimitRecoveryPlan(longReset, []), "wait-free");
+  // 閾値は設定可能 (15 分閾値なら 10 分 reset は待機側)
+  assert.equal(rateLimitRecoveryPlan(longReset, ["swe-2-1-low-priority"], 15 * 60_000), "wait-free");
 });

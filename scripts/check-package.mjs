@@ -12,7 +12,7 @@ const fail = (message) => {
 const ok = (message) => console.log(`✔ ${message}`);
 
 const manifest = JSON.parse(readFileSync(join(root, "paseo-plugin.json"), "utf8"));
-if (manifest.id !== "paseo-im") fail("manifest id 必须是 paseo-im");
+if (manifest.id !== "paseo-im-tsuo") fail("manifest id 必须是 paseo-im-tsuo");
 else ok("manifest id");
 if (!/^>=\d+\.\d+\.\d+/.test(manifest.requirements?.paseo ?? "")) fail("requirements.paseo 必须是 >=x.y.z");
 else ok(`requirements.paseo ${manifest.requirements.paseo}`);

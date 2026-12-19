@@ -1,7 +1,7 @@
 {
-  "id": "paseo-im",
-  "name": "IM",
-  "description": "Connect Feishu, WeChat, DingTalk, WeCom, QQ, Slack, Telegram, Discord, WhatsApp, iMessage and Matrix bots to Paseo agents.",
+  "id": "paseo-im-tsuo",
+  "name": "IM+ (Tsu-O fork)",
+  "description": "Tsu-O custom fork of paseo-im (botThread bridge, trust-tiered inbound, rate-limit recovery, ja i18n). Connect Feishu, WeChat, DingTalk, WeCom, QQ, Slack, Telegram, Discord, WhatsApp, iMessage and Matrix bots to Paseo agents.",
   "icon": "assets/icon.png",
   "requirements": {
     "paseo": ">=0.16.0"

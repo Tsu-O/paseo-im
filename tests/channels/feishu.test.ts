@@ -35,6 +35,8 @@ const SETTINGS: ImSettings = {
   deferTimeoutMinutes: 30,
   rateLimitFallbackModels: [],
   rateLimitRetryAfterReset: true,
+  rateLimitWaitThresholdMinutes: 2,
+  rateLimitMaxResetAttempts: 3,
 };
 
 const CONNECTION: FeishuConnection = {

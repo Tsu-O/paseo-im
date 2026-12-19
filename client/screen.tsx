@@ -560,6 +560,30 @@ function GlobalSettingsSection({ theme }: { theme: PluginScreenProps["theme"] })
         {numberField("imageMaxCount", "1メッセージあたりの画像数上限")}
         {numberField("attachmentTtlHours", "添付ファイルの保持（時間、-1 で無期限）")}
         {numberField("deferTimeoutMinutes", "結果再送の待ち時間（分）")}
+        {numberField(
+          "rateLimitWaitThresholdMinutes",
+          "rate limit 待機の閾値（分）",
+          "reset がこれ以内なら待機して無料モデルで再試行、超えたら fallback モデルを使う",
+        )}
+        <SettingsInput
+          label="rate limit fallback モデル"
+          hint="カンマ区切り（例: swe-2-1-low-priority）。2 分超の rate limit で順に試す"
+          initialValue={values.rateLimitFallbackModels.join(", ")}
+          onChangeText={(text) => {
+            const models = text
+              .split(",")
+              .map((model) => model.trim())
+              .filter((model) => model.length > 0);
+            void save({ ...values, rateLimitFallbackModels: models }, revision);
+          }}
+        />
+        <SettingsSwitch
+          label="reset 待ち後に無料モデルで再試行"
+          hint="fallback が無い/使えないとき、reset 時間だけ待って無料モデルで再送する"
+          value={values.rateLimitRetryAfterReset}
+          onValueChange={(value) => void save({ ...values, rateLimitRetryAfterReset: value }, revision)}
+        />
+        {numberField("rateLimitMaxResetAttempts", "reset 待ち再試行の最大回数")}
         <SettingsSelect
           label="ビジー時の動作"
           hint="タスク実行中に新着メッセージが届いた場合の動作"
