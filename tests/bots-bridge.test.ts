@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PaseoApi } from "@getpaseo/client";
 import { buildBotThreadAgentSpec, loadBotSettings, BOT_LABEL, type InvokePluginRpc } from "../server/bots-bridge.ts";
-import { Router, CONNECTION_LABEL, CONVERSATION_LABEL } from "../server/routing.ts";
+import { Router, selectContractEntry, CONNECTION_LABEL, CONVERSATION_LABEL } from "../server/routing.ts";
 import { paseoImTargetsV1, CONTRACT_VERSION, type PaseoImTargetEntry } from "../server/bots-contract.ts";
 import { StateStore } from "../server/state-store.ts";
 import { emptyPolicy, connectionSchema, type Connection } from "../shared/config.ts";
@@ -409,5 +409,99 @@ test("Router：botThread + RPC 不通はユーザー向けエラー", async () =
     if (originalHome === undefined) delete process.env.PASEO_HOME;
     else process.env.PASEO_HOME = originalHome;
     await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("selectContractEntry：match.connectionId で振り分け、ワイルドカードは fallback (issue #682)", () => {
+  const conn = connection();
+  const entries = [
+    {
+      id: "e-other",
+      agentId: "agent-a",
+      sensitiveCheck: false,
+      patterns: [],
+      botThread: { botId: "bot-other", workspaceId: "wks-x" },
+      match: { connectionId: "conn-other" },
+    },
+    {
+      id: "e-this",
+      agentId: "agent-b",
+      sensitiveCheck: false,
+      patterns: [],
+      botThread: { botId: BOT_ID, workspaceId: WORKSPACE_ID },
+      match: { connectionId: CONNECTION_ID },
+    },
+  ] as PaseoImTargetEntry[];
+  // 先勝ちではなく connection 一致を選ぶ
+  assert.equal(selectContractEntry(conn, entries)?.id, "e-this");
+  // ワイルドカード (match なし) はどの connection にも適合
+  const wildcard = [
+    entries[0]!,
+    { id: "e-wild", agentId: "agent-c", sensitiveCheck: false, patterns: [] },
+  ] as PaseoImTargetEntry[];
+  assert.equal(selectContractEntry(conn, wildcard)?.id, "e-wild");
+  // match.channel の不一致はスキップ
+  const channelMismatch = [
+    {
+      id: "e-chan",
+      agentId: "agent-d",
+      sensitiveCheck: false,
+      patterns: [],
+      match: { channel: "slack" },
+    },
+  ] as PaseoImTargetEntry[];
+  assert.equal(selectContractEntry(conn, channelMismatch), null);
+  // どれも適合しなければ null (誤配送しない)
+  assert.equal(selectContractEntry(conn, [entries[0]!]), null);
+});
+
+test("contract schema：match フィールドを受理し、未知キーは拒否する", async () => {
+  const { paseoImTargetsV1, CONTRACT_VERSION } = await import("../server/bots-contract.ts");
+  const withMatch = paseoImTargetsV1.parse({
+    version: CONTRACT_VERSION,
+    targets: [
+      {
+        id: "x",
+        agentId: "a",
+        sensitiveCheck: true,
+        patterns: [],
+        botThread: { botId: "b", workspaceId: "w" },
+        match: { connectionId: "c", channel: "discord" },
+      },
+    ],
+  });
+  assert.deepEqual(withMatch.targets[0]?.match, { connectionId: "c", channel: "discord" });
+  assert.throws(() =>
+    paseoImTargetsV1.parse({
+      version: CONTRACT_VERSION,
+      targets: [{ id: "x", agentId: "a", sensitiveCheck: true, patterns: [], match: { bogus: "1" } }],
+    }),
+  );
+});
+
+test("Router：connection 不一致の botThread エントリにはルーティングしない", async () => {
+  const home = await tempHome([botDoc()]);
+  const originalHome = process.env.PASEO_HOME;
+  process.env.PASEO_HOME = home;
+  try {
+    const foreign = [
+      {
+        id: "e-foreign",
+        agentId: "agent-static-unused",
+        sensitiveCheck: false,
+        patterns: [],
+        botThread: { botId: BOT_ID, workspaceId: WORKSPACE_ID },
+        match: { connectionId: "conn-elsewhere" },
+      },
+    ] as PaseoImTargetEntry[];
+    const h = await routerHarness({ contractTargets: foreign, home });
+    await assert.rejects(
+      () => h.router.prepare(connection(), h.state, "group:c1:t9", "スレッド9"),
+      /宛先が未設定/,
+    );
+    assert.equal(h.created.length, 0);
+  } finally {
+    if (originalHome === undefined) delete process.env.PASEO_HOME;
+    else process.env.PASEO_HOME = originalHome;
   }
 });

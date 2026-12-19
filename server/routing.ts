@@ -17,6 +17,24 @@ export interface PrepareResult {
 /** bots-contract/v1 target 注册表快照（无契约 = 空数组）。 */
 export type ContractTargets = readonly PaseoImTargetEntry[];
 
+/** 複数 bot 対応の contract エントリ選択 (fork 拡張、issue #682)。
+ * エントリの match 条件 (connectionId / channel) はすべて AND で判定し、
+ * match のないエントリはワイルドカードとして扱う。配列順の先勝ち。
+ * どれも適合しなければ null (従来の targets[0] 無条件選択の一般化)。 */
+export function selectContractEntry(
+  config: Connection,
+  contractTargets?: ContractTargets,
+): PaseoImTargetEntry | null {
+  for (const entry of contractTargets ?? []) {
+    const match = entry.match;
+    if (!match) return entry;
+    if (match.connectionId && match.connectionId !== config.id) continue;
+    if (match.channel && match.channel !== config.channel) continue;
+    return entry;
+  }
+  return null;
+}
+
 /** 统一去向解析：显式会话绑定 > 接続デフォルト宛先 > 契约注册表回退。
  * 契约条目等效 {kind:'agent', agentId} target（不新增 target kind）；sharedHistory
  * 取 true：bots+ 主聊天按约定允许多个 IM 会话汇入同一 agent，不开共享会命中
@@ -29,7 +47,7 @@ export function resolveTarget(
   const binding = (config.bindings as Record<string, Target | null>)[conversationKey];
   if (binding) return binding;
   if (config.target) return config.target;
-  const entry = contractTargets?.[0];
+  const entry = selectContractEntry(config, contractTargets);
   if (!entry) return null;
   return { kind: "agent", agentId: entry.agentId, sharedHistory: true };
 }
@@ -99,7 +117,7 @@ export class Router {
     }
 
     const explicitTarget = (config.bindings as Record<string, Target | null>)[conversationKey] ?? config.target;
-    const contractEntry = explicitTarget ? null : (this.contractTargets?.() ?? [])[0] ?? null;
+    const contractEntry = explicitTarget ? null : selectContractEntry(config, this.contractTargets?.() ?? []);
     if (contractEntry?.botThread) {
       return this.prepareBotThread(config, state, conversationKey, title, contractEntry, recreateSuffix);
     }

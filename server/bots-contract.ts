@@ -42,6 +42,17 @@ export const paseoImTargetsV1 = z
               })
               .strict()
               .optional(),
+            /** 複数 bot 振り分け用の接続マッチャー (fork 拡張、issue #682)。
+             * 指定された条件はすべて AND。connectionId は IM connection の id、
+             * channel は "discord" 等。match のないエントリはワイルドカード
+             * (従来通り全接続に適合)。選択は配列順の先勝ち。 */
+            match: z
+              .object({
+                connectionId: z.string().optional(),
+                channel: z.string().optional(),
+              })
+              .strict()
+              .optional(),
           })
           .strict(),
       )
