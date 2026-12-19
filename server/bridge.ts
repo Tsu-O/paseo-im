@@ -21,13 +21,14 @@ import { splitChunks } from "./format/chunks.ts";
 import { isAuthorized, deniedHint } from "./policy.ts";
 import { createProgressSink, type ProgressSink } from "./progress.ts";
 import { Router, resolveTarget } from "./routing.ts";
-import { isRateLimitError, parseRateLimitResetMs } from "./rate-limit.ts";
+import { isRateLimitError, parseRateLimitResetMs, rateLimitRecoveryPlan } from "./rate-limit.ts";
 import { sleep } from "./files.ts";
 import type { Job, StateStore } from "./state-store.ts";
 
 const maxInputChars = 12_000;
 const progressIntervalMs = 8_000;
 const timelineScanLimit = 200;
+const maxResetAttempts = 3;
 
 export interface BridgeDeps {
   connectionId: string;
@@ -591,12 +592,11 @@ export class Bridge {
     ].join("\n");
   }
 
-  /** free model の rate limit からの復帰 (issue #682)。
-   * 1. settings.rateLimitFallbackModels があれば、botThread agent を別モデルで
-   *    作り直して再送 (順に試す)。
-   * 2. fallback が無い/全滅したとき、rateLimitRetryAfterReset が有効なら
-   *    reset 時間だけ待って同じ agent に再送する (1 回)。
-   * 復帰できたら回答テキストを返す。できなければ null (元のエラーを出す)。 */
+  /** free model の rate limit からの復帰 (issue #682、ユーザー指定ポリシー 2026-12-19):
+   * 1. reset が 2 分以内 → 待機して無料モデルで再試行
+   * 2. 2 分超 → fallback model (settings.rateLimitFallbackModels) で作り直して再送
+   * 3. fallback が無い/失敗 (有料枠 0% 等) → reset を何分でも待って無料モデルで再試行
+   * 復帰できたら回答テキスト、できなければ null (元のエラーを出す)。 */
   private async recoverRateLimit(
     job: Job,
     agent: ReturnType<PaseoApi["agents"]["ref"]>,
@@ -606,12 +606,27 @@ export class Bridge {
     api: PaseoApi,
   ): Promise<string | null> {
     const settings = await this.deps.settings();
-    let lastDetail = detail;
-    let triedFallback = false;
-    for (const model of settings.rateLimitFallbackModels) {
+    if (rateLimitRecoveryPlan(detail, settings.rateLimitFallbackModels) === "fallback-then-wait-free") {
+      const answered = await this.tryFallbackModels(job, agent, prompt, wait, api, settings.rateLimitFallbackModels);
+      if (answered !== null) return answered;
+    }
+    if (!settings.rateLimitRetryAfterReset) return null;
+    return this.retryFreeAfterReset(job, agent, prompt, wait, detail);
+  }
+
+  /** fallback model で botThread agent を作り直して再送する。成功なら回答テキスト。
+   * 失敗 (有料枠 0% 等) は null を返し、呼び出し側が reset 待ちへ進む。 */
+  private async tryFallbackModels(
+    job: Job,
+    originalAgent: ReturnType<PaseoApi["agents"]["ref"]>,
+    prompt: string,
+    wait: (target: ReturnType<PaseoApi["agents"]["ref"]>) => Promise<Awaited<ReturnType<typeof waitForTask>>>,
+    api: PaseoApi,
+    models: readonly string[],
+  ): Promise<string | null> {
+    for (const model of models) {
       if (this.deps.signal.aborted) return null;
-      triedFallback = true;
-      this.deps.log("warn", `rate limit を検出しました。fallback model ${model} で再試行します (${job.messageId.slice(0, 8)})`);
+      this.deps.log("warn", `rate limit のため fallback model ${model} で再試行します (${job.messageId.slice(0, 8)})`);
       const recreated = await this.router
         .recreateBotThreadWithModel(this.deps.config(), this.deps.state, job.conversationKey, "", model)
         .catch(() => null);
@@ -629,24 +644,56 @@ export class Bridge {
       const result = await wait(next);
       if (result.status === "idle") {
         const text = result.lastMessage?.trim();
+        if (text) {
+          await this.restoreConversationAgent(job, originalAgent.id);
+          return text;
+        }
+      }
+      // fallback も失敗 → 元の free agent に戻す (次の model か reset 待ちへ)
+      await this.restoreConversationAgent(job, originalAgent.id);
+      if (result.status !== "error") return null;
+      const fallbackDetail = result.error?.trim() || result.lastMessage?.trim() || "";
+      if (!isRateLimitError(fallbackDetail)) return null;
+    }
+    return null;
+  }
+
+  /** fallback で作った agent から元の free agent に会話マッピングを戻す。 */
+  private async restoreConversationAgent(job: Job, agentId: string): Promise<void> {
+    this.deps.state.updateJob(job.messageId, { agentId, routeKey: job.conversationKey });
+    await this.deps.state.mutate((draft) => {
+      const conversation = draft.conversations[job.conversationKey];
+      if (conversation) conversation.agentId = agentId;
+    });
+  }
+
+  /** reset 時間だけ待って同じ agent (無料モデル) に再送する。rate limit が続く限り
+   * 再試行する (最大 maxResetAttempts 回)。 */
+  private async retryFreeAfterReset(
+    job: Job,
+    agent: ReturnType<PaseoApi["agents"]["ref"]>,
+    prompt: string,
+    wait: (target: ReturnType<PaseoApi["agents"]["ref"]>) => Promise<Awaited<ReturnType<typeof waitForTask>>>,
+    detail: string,
+  ): Promise<string | null> {
+    let lastDetail = detail;
+    for (let attempt = 1; attempt <= maxResetAttempts; attempt += 1) {
+      if (this.deps.signal.aborted) return null;
+      const waitMs = parseRateLimitResetMs(lastDetail);
+      this.deps.log("warn", `rate limit の reset 待ち (${Math.round(waitMs / 1000)}s) 後に無料モデルで再試行します (${job.messageId.slice(0, 8)})`);
+      await sleep(waitMs, this.deps.signal);
+      await agent.send(prompt, {
+        messageId: messageIdentity(this.deps.connectionId, `${job.messageId}:reset:${attempt}`),
+        activeTurnBehavior: "steer",
+      });
+      const result = await wait(agent);
+      if (result.status === "idle") {
+        const text = result.lastMessage?.trim();
         if (text) return text;
       }
       if (result.status !== "error") return null;
       lastDetail = result.error?.trim() || result.lastMessage?.trim() || "";
       if (!isRateLimitError(lastDetail)) return null;
-    }
-    if (triedFallback || !settings.rateLimitRetryAfterReset) return null;
-    const waitMs = parseRateLimitResetMs(lastDetail);
-    this.deps.log("warn", `rate limit の reset 待ち (${Math.round(waitMs / 1000)}s) 後に再試行します (${job.messageId.slice(0, 8)})`);
-    await sleep(waitMs, this.deps.signal);
-    await agent.send(prompt, {
-      messageId: messageIdentity(this.deps.connectionId, `${job.messageId}:reset`),
-      activeTurnBehavior: "steer",
-    });
-    const result = await wait(agent);
-    if (result.status === "idle") {
-      const text = result.lastMessage?.trim();
-      if (text) return text;
     }
     return null;
   }
