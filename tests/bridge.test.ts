@@ -690,3 +690,58 @@ test("无 pending ペアリング：同形文本不拦不回显，走正常流�
   assert.equal(job?.delivery, "done");
   h.deferred.stop();
 });
+
+test("rate limit 復帰: reset 待ち後に同じ agent へ再送して回答する (issue #682)", async () => {
+  const h = await harness({});
+  const prev = nextWaitResult;
+  let call = 0;
+  nextWaitResult = () => {
+    call += 1;
+    if (call === 1) {
+      return {
+        status: "error",
+        final: null,
+        error:
+          "Reached free model rate limit. Upgrade to Max for higher limits, or switch to a different model. Your limit will reset in 1 seconds (at 12:01 UTC).",
+        lastMessage: null,
+      };
+    }
+    return { status: "idle", final: null, error: null, lastMessage: "リトライ回答" };
+  };
+  try {
+    await h.bridge.handle(dmMessage());
+    await h.queue.idle();
+  } finally {
+    nextWaitResult = prev;
+  }
+  assert.equal(h.agentCalls.send.length, 2, `sends=${JSON.stringify(h.agentCalls.send.map((s) => s.options))}`);
+  assert.ok(
+    h.sent.some((out) => out.text === "リトライ回答"),
+    `sent=${JSON.stringify(h.sent.map((out) => out.text))} logs=${JSON.stringify(h.logs)}`,
+  );
+  assert.ok(h.logs.some((line) => line.includes("reset 待ち")), `logs=${JSON.stringify(h.logs)}`);
+  h.deferred.stop();
+});
+
+test("rate limit 以外のエラーは従来通り失敗として返す (issue #682)", async () => {
+  const h = await harness({});
+  const prev = nextWaitResult;
+  nextWaitResult = () => ({
+    status: "error",
+    final: null,
+    error: "Provider devin is not configured",
+    lastMessage: null,
+  });
+  try {
+    await h.bridge.handle(dmMessage());
+    await h.queue.idle();
+  } finally {
+    nextWaitResult = prev;
+  }
+  assert.equal(h.agentCalls.send.length, 1);
+  assert.ok(
+    h.sent.some((out) => out.text.includes("タスクの実行に失敗しました")),
+    `sent=${JSON.stringify(h.sent.map((out) => out.text))}`,
+  );
+  h.deferred.stop();
+});

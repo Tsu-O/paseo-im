@@ -128,6 +128,8 @@ const TEST_SETTINGS: ImSettings = {
   busyMode: "queue",
   attachmentTtlHours: 168,
   deferTimeoutMinutes: 30,
+  rateLimitFallbackModels: [],
+  rateLimitRetryAfterReset: true,
 };
 
 async function makeCtx(overrides: Partial<AdapterContext<DingTalkConnection>> = {}) {

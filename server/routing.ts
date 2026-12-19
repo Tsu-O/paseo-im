@@ -195,6 +195,30 @@ export class Router {
     return { agentId: aliveId, context: "" };
   }
 
+  /** rate-limit fallback: 会話の botThread agent を別モデルで作り直す (issue #682)。
+   * 旧 agent はそのまま残し (履歴参照用)、conversation のマッピングを新 agent に
+   * 差し替える。botThread contract でない会話は null (fallback 不可)。 */
+  async recreateBotThreadWithModel(
+    config: Connection,
+    state: StateStore,
+    conversationKey: string,
+    title: string,
+    modelOverride: string,
+  ): Promise<PrepareResult | null> {
+    const explicitTarget = (config.bindings as Record<string, Target | null>)[conversationKey] ?? config.target;
+    const contractEntry = explicitTarget ? null : selectContractEntry(config, this.contractTargets?.() ?? []);
+    if (!contractEntry?.botThread) return null;
+    return this.prepareBotThread(
+      config,
+      state,
+      conversationKey,
+      title,
+      contractEntry,
+      `-m${Date.now().toString(36)}`,
+      modelOverride,
+    );
+  }
+
   /** 会話ごとに bot 人格付き agent を生成する経路 (issue #680, hermes 型)。
    * workspace は contract が指す bot の workspace、人格/memory/tools は
    * paseo-bots の RPC (system-prompt/mount) から組み立てる。 */
@@ -205,6 +229,7 @@ export class Router {
     title: string,
     entry: PaseoImTargetEntry,
     recreateSuffix: string,
+    modelOverride?: string,
   ): Promise<PrepareResult> {
     const botThread = entry.botThread!;
     if (!this.invokePluginRpc) {
@@ -227,6 +252,8 @@ export class Router {
           ...(this.home ? { home: this.home() } : {}),
         },
         botThread.botId,
+        undefined,
+        modelOverride,
       );
     } catch (error) {
       throw new UserFacingError(`bot スレッド agent の構成に失敗しました: ${(error as Error).message}`);

@@ -30,6 +30,8 @@ const SETTINGS: ImSettings = {
   busyMode: "queue",
   attachmentTtlHours: 168,
   deferTimeoutMinutes: 30,
+  rateLimitFallbackModels: [],
+  rateLimitRetryAfterReset: true,
 };
 
 interface RestCall {

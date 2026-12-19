@@ -505,3 +505,38 @@ test("Router：connection 不一致の botThread エントリにはルーティ�
     else process.env.PASEO_HOME = originalHome;
   }
 });
+
+test("Router.recreateBotThreadWithModel：別モデルで botThread agent を作り直し mapping を差し替える (issue #682)", async () => {
+  const home = await tempHome([botDoc()]);
+  const originalHome = process.env.PASEO_HOME;
+  process.env.PASEO_HOME = home;
+  try {
+    const h = await routerHarness({ contractTargets: botThreadEntry(), home });
+    const first = await h.router.prepare(connection(), h.state, "group:c1:t1", "スレッド1");
+    assert.equal(h.created.length, 1);
+    assert.equal(h.created[0]!.config.provider, "devin/swe-2-1-medium");
+
+    const recreated = await h.router.recreateBotThreadWithModel(
+      connection(),
+      h.state,
+      "group:c1:t1",
+      "スレッド1",
+      "swe-2-1-low-priority",
+    );
+    assert.ok(recreated);
+    assert.notEqual(recreated!.agentId, first.agentId);
+    assert.equal(h.created.length, 2);
+    assert.equal(h.created[1]!.config.provider, "devin/swe-2-1-low-priority");
+    assert.equal(h.state.get().conversations["group:c1:t1"]?.agentId, recreated!.agentId);
+
+    // botThread contract のない会話は null (fallback 不可)
+    const h2 = await routerHarness({ contractTargets: [], home });
+    assert.equal(
+      await h2.router.recreateBotThreadWithModel(connection(), h2.state, "group:c1:t2", "スレッド2", "x"),
+      null,
+    );
+  } finally {
+    if (originalHome === undefined) delete process.env.PASEO_HOME;
+    else process.env.PASEO_HOME = originalHome;
+  }
+});

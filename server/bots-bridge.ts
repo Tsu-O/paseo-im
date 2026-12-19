@@ -123,6 +123,8 @@ export async function buildBotThreadAgentSpec(
   },
   botId: string,
   firstMessage?: string,
+  /** rate-limit fallback 等で bot 設定の model を上書きする (issue #682)。 */
+  modelOverride?: string,
 ): Promise<BotThreadAgentSpec> {
   const log = deps.log ?? (() => {});
   const bot = await loadBotSettings(botId, deps.home);
@@ -168,7 +170,7 @@ export async function buildBotThreadAgentSpec(
   if (mount?.tools) mcpServers[TOOLS_MCP_NAME] = mount.tools;
   if (mount?.apps) mcpServers[APPS_MCP_NAME] = mount.apps;
 
-  const model = bot.model ?? defaultModel(await deps.providersSnapshot().catch(() => null), bot.provider);
+  const model = modelOverride ?? bot.model ?? defaultModel(await deps.providersSnapshot().catch(() => null), bot.provider);
   if (!model) {
     throw new Error(`bot ${botId} の provider ${bot.provider} に利用可能なモデルがありません`);
   }

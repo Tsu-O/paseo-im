@@ -15,6 +15,12 @@ export const imSettings = defineSettings({
       busyMode: z.enum(["queue", "steer"]).default("queue"),
       attachmentTtlHours: z.number().min(-1).max(8760).default(168),
       deferTimeoutMinutes: z.number().int().min(5).max(720).default(30),
+      /** Rate-limit 検出時に試す fallback model の順序 (同 provider、空 = 使わない)。
+       * botThread agent を別モデルで作り直して再送する。 */
+      rateLimitFallbackModels: z.array(z.string()).default([]),
+      /** fallback model が無い/全滅したとき、reset 時間だけ待って同じ agent に
+       * 再送する (無料モデルの rate limit は数分で解除されるため)。 */
+      rateLimitRetryAfterReset: z.boolean().default(true),
     })
     .strict(),
 });
